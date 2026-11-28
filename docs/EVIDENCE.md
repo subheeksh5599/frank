@@ -1,4 +1,4 @@
-# Reopen · evidence
+# Lue · evidence
 
 Every figure in the README and the other docs, with where it came from. This is the one file that names existing work, on purpose: a claim that nobody does this needs the neighbours on the record.
 
@@ -30,7 +30,7 @@ Source: QoreChain cross-VM reference, https://docs.qorechain.io/developer-guide/
 - Calls through the `0x0901` bridge are admitted only inside an open EVM authorisation window.
 - A target not in `bridge_allowed_targets`, or whose code changed since it was pinned, reverts with `cross-VM bridge call refused`.
 
-Also confirmed from the `qorechain-core` source by a reviewer: CosmWasm contracts get no gRPC or Stargate queries, so a Native contract cannot read the key registry. Reopen passes the buyer's keys in the payload and binds them by hash.
+Also confirmed from the `qorechain-core` source by a reviewer: CosmWasm contracts get no gRPC or Stargate queries, so a Native contract cannot read the key registry. Lue passes the buyer's keys in the payload and binds them by hash.
 
 ## Our own measurements
 
@@ -38,18 +38,18 @@ Also confirmed from the `qorechain-core` source by a reviewer: CosmWasm contract
 |---|---|---|
 | The dispute check decides 7 of 7 cases as designed | `experiments/01-dispute-check/dispute.mjs` | see `experiments/README.md` |
 | Rust ML-KEM-1024 equals the browser library byte for byte | `experiments/02-rust-mlkem` | 1,568-byte ciphertext and shared secret identical |
-| The Rust code compiles for the Native lane | `cargo build --release --target wasm32-unknown-unknown` | 92,571 bytes |
+| The Rust code compiles for the Native lane | `cargo build --release --target wasm32-unknown-unknown` | 92,087 bytes |
 | Gas of one judge call | not yet run | gate 1 in the README |
 
-## Prior work Reopen builds on
+## Prior work Lue builds on
 
-| Work | What it does | Where Reopen differs |
+| Work | What it does | Where Lue differs |
 |---|---|---|
-| Zero-knowledge contingent payment, "pay-to-sudoku" (2016); attack: Campanelli, Gennaro, Goldfeder, Nizzardo, *Zero-Knowledge Contingent Payments Revisited*, CCS 2017, https://eprint.iacr.org/2017/566 | Buyer pays against a ZK proof about hidden data | The attack came through the proof's setup parameters. Reopen uses no ZK proof and has no setup |
-| Dziembowski, Eckey, Faust, *FairSwap: How to fairly exchange digital goods*, CCS 2018 | Contract judges a short proof of misbehaviour; the decryption key is published on chain | Reopen keeps the proof-of-misbehaviour idea; the key is sealed to the buyer and only revealed in a dispute |
-| Eckey, Faust, Schlosser, *OptiSwap: Fast Optimistic Fair Exchange*, 2020, https://eprint.iacr.org/2019/1330 | Cheap honest path, interactive dispute | Same cheap honest path; Reopen's dispute is one call |
+| Zero-knowledge contingent payment, "pay-to-sudoku" (2016); attack: Campanelli, Gennaro, Goldfeder, Nizzardo, *Zero-Knowledge Contingent Payments Revisited*, CCS 2017, https://eprint.iacr.org/2017/566 | Buyer pays against a ZK proof about hidden data | The attack came through the proof's setup parameters. Lue uses no ZK proof and has no setup |
+| Dziembowski, Eckey, Faust, *FairSwap: How to fairly exchange digital goods*, CCS 2018 | Contract judges a short proof of misbehaviour; the decryption key is published on chain | Lue keeps the proof-of-misbehaviour idea; the key is sealed to the buyer and only revealed in a dispute |
+| Eckey, Faust, Schlosser, *OptiSwap: Fast Optimistic Fair Exchange*, 2020, https://eprint.iacr.org/2019/1330 | Cheap honest path, interactive dispute | Same cheap honest path; Lue's dispute is one call |
 | FileBounty (2020) | Chunked SHA-256 across transactions for large files | Same running-hash idea for records above the payload limit |
-| Tas et al., *Atomic and Fair Data Exchange via Blockchain*, CCS 2024, https://eprint.iacr.org/2024/418 | Verifiable encryption under a committed key (KZG); key released on chain | Its encryption rests on pairing assumptions a quantum computer breaks. Reopen is ML-KEM-1024 + X25519 and keeps the key private on the honest path |
+| Tas et al., *Atomic and Fair Data Exchange via Blockchain*, CCS 2024, https://eprint.iacr.org/2024/418 | Verifiable encryption under a committed key (KZG); key released on chain | Its encryption rests on pairing assumptions a quantum computer breaks. Lue is ML-KEM-1024 + X25519 and keeps the key private on the honest path |
 
 ## Field scan
 

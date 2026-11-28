@@ -1,11 +1,11 @@
 # Experiments
 
-Day-one checks for Reopen, with their real output. Each one answers a question the design depends on. Nothing here touches the chain yet.
+Day-one checks for Lue, with their real output. Each one answers a question the design depends on. Nothing here touches the chain yet.
 
 | # | Question | Result |
 |---|---|---|
 | 01 | Given only public data and the seller's two revealed values, can an outsider decide every dispute correctly, including a lying buyer? | **Yes.** 7 of 7 cases decided as designed |
-| 02 | Does ML-KEM-1024 re-encapsulation compile for the Native lane (wasm32), and does it match the browser library byte for byte? | **Yes.** 92,571-byte wasm, ciphertext and shared secret identical |
+| 02 | Does ML-KEM-1024 re-encapsulation compile for the Native lane (wasm32), and does it match the browser library byte for byte? | **Yes.** 92,087-byte wasm, ciphertext and shared secret identical |
 | 03 | Does one dispute call fit under the Native gas cap? | **Not run yet.** See the gate in the main README |
 
 ## 01 · The dispute check, off chain
@@ -38,8 +38,8 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 RUST == NOBLE: ct 1568 bytes and shared secret match
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 $ cargo build --release --target wasm32-unknown-unknown -q
-$ ls -l target/wasm32-unknown-unknown/release/reopen_mlkem.wasm | awk '{print $5}'
-92571
+$ ls -l target/wasm32-unknown-unknown/release/lue_mlkem.wasm | awk '{print $5}'
+92087
 ```
 
 On macOS with a newer Command Line Tools SDK installed, the host build of the build scripts may fail at link time; pointing `SDKROOT` at the 26.5 SDK fixes it.

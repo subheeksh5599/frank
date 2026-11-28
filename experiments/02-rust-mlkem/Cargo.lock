@@ -194,6 +194,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
+name = "lue-mlkem"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "hkdf",
+ "ml-kem",
+ "rand",
+ "sha2",
+ "sha3",
+]
+
+[[package]]
 name = "ml-kem"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -278,18 +290,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
 dependencies = [
  "getrandom",
-]
-
-[[package]]
-name = "reopen-mlkem"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "hkdf",
- "ml-kem",
- "rand",
- "sha2",
- "sha3",
 ]
 
 [[package]]

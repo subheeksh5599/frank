@@ -1,8 +1,10 @@
 <div align="center">
 
-# REOPEN
+# LUE
 
 ### Pay for a sealed record. If it isn't what its source signed, the chain opens it and refunds you.
+
+*Lue* is Finnish for "read!" The chain reads the record so nobody has to take the seller's word for it.
 
 ![Status](https://img.shields.io/badge/status-design%20%2B%20day--one%20checks-f59e0b)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -18,7 +20,7 @@
 
 **Status: the protocol is specified and its core cryptography runs off chain. No contract is deployed yet.** Every row below says what exists today.
 
-Reopen is a marketplace for records someone else vouches for: a garage's inspection report, a lab result, a registry extract. The record is sealed to the buyer with ML-KEM-1024 and X25519. If the buyer says it's wrong, the seller has to reveal how it sealed the record, and **QoreChain itself rebuilds the envelope, decrypts it, and checks the source's ML-DSA-87 signature in one transaction**. No arbiter, no support ticket, no key published to the world on the honest path.
+Lue is a marketplace for records someone else vouches for: a garage's inspection report, a lab result, a registry extract. The record is sealed to the buyer with ML-KEM-1024 and X25519. If the buyer says it's wrong, the seller has to reveal how it sealed the record, and **QoreChain itself rebuilds the envelope, decrypts it, and checks the source's ML-DSA-87 signature in one transaction**. No arbiter, no support ticket, no key published to the world on the honest path.
 
 ```
 SEALED TO YOU  ≠  READABLE BY ANYONE        a dispute opens one copy, never the others
@@ -34,7 +36,7 @@ Chain figures read at `qorechain-diana` height 10,921,289.
 |---|---|---|
 | Protocol specification | Done | [docs/PROTOCOL.md](docs/PROTOCOL.md) |
 | Dispute check, off chain (hybrid ML-KEM-1024 + X25519, ML-DSA-87 source signature) | Done: 7 of 7 cases decided as designed | `experiments/01-dispute-check/dispute.mjs`, output below |
-| ML-KEM-1024 in Rust for the Native lane | Done: compiles to a 92,571-byte wasm, equal to the browser library byte for byte | `experiments/02-rust-mlkem` |
+| ML-KEM-1024 in Rust for the Native lane | Done: compiles to a 92,087-byte wasm, equal to the browser library byte for byte | `experiments/02-rust-mlkem` |
 | Bridge enabled on testnet, 64 KiB payloads | Done (read from chain) | [docs/EVIDENCE.md](docs/EVIDENCE.md#chain-parameters-qorechain-testnet-qorechain-diana) |
 | Judge call under the 1,500,000 Native gas cap | **Not measured** | Gate 1 |
 | Native contract (CosmWasm) | Not built | Build plan, day 1 |
@@ -44,14 +46,14 @@ Chain figures read at `qorechain-diana` height 10,921,289.
 
 ## The 20-second pitch
 
-You buy a used car's inspection report from a dealer. Today you get a PDF and hope. With Reopen, the garage signs the report, the dealer seals it to you and posts a bond, and you pay. If the report is edited, belongs to another car, or never arrives, you flag it. The dealer must reveal its sealing values; QoreChain's Native lane rebuilds the envelope and decrypts it, the EVM checks the garage's post-quantum signature, and the money moves in the same transaction. Try to frame an honest dealer and your own transaction reverts.
+You buy a used car's inspection report from a dealer. Today you get a PDF and hope. With Lue, the garage signs the report, the dealer seals it to you and posts a bond, and you pay. If the report is edited, belongs to another car, or never arrives, you flag it. The dealer must reveal its sealing values; QoreChain's Native lane rebuilds the envelope and decrypts it, the EVM checks the garage's post-quantum signature, and the money moves in the same transaction. Try to frame an honest dealer and your own transaction reverts.
 
 ## Table of contents
 
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
 - [Run the day-one checks](#-run-the-day-one-checks)
-- [What Reopen is NOT](#what-reopen-is-not)
+- [What Lue is NOT](#what-lue-is-not)
 - [The problem I set out to solve](#the-problem-i-set-out-to-solve)
 - [What I'm building](#what-im-building)
 - [Architecture](#architecture)
@@ -90,9 +92,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 What each case means: [experiments/README.md](experiments/README.md).
 
-## What Reopen is NOT
+## What Lue is NOT
 
-- **Not a new idea in general.** Contracts that judge "you sent me the wrong file" have been studied since 2016. Reopen's twist is narrow: the decryption key stays sealed to the buyer with ML-KEM-1024 + X25519 on the honest path, and the chain itself rebuilds that envelope during a dispute. The earlier work is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work-reopen-builds-on).
+- **Not a new idea in general.** Contracts that judge "you sent me the wrong file" have been studied since 2016. Lue's twist is narrow: the decryption key stays sealed to the buyer with ML-KEM-1024 + X25519 on the honest path, and the chain itself rebuilds that envelope during a dispute. The earlier work is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work-lue-builds-on).
 - **Not a truth oracle.** It proves a record is what its source signed, for the record ID the offer named. It cannot prove the garage inspected the brakes honestly.
 - **Not an escrow with a human in the loop.** Nobody can override a verdict, including us.
 - **Not private after a dispute.** Revealing the sealing values makes that one buyer's copy public. Each buyer gets a fresh key, so other copies stay sealed.
@@ -105,8 +107,8 @@ Records that matter are vouched for by one party and sold by another. The buyer 
 
 | Piece | Language | Job |
 |---|---|---|
-| `ReopenMarket` | Solidity, EVM lane | Offers, payments, bonds, deadlines; `pqcKeyStatus` and `pqcVerify` on every offer, reveal and source signature |
-| `reopen-judge` | Rust, CosmWasm, Native lane | Rebuild ML-KEM-1024 and X25519, unwrap the key, decrypt with AES-256-GCM, compare with SHA-256 |
+| `LueMarket` | Solidity, EVM lane | Offers, payments, bonds, deadlines; `pqcKeyStatus` and `pqcVerify` on every offer, reveal and source signature |
+| `lue-judge` | Rust, CosmWasm, Native lane | Rebuild ML-KEM-1024 and X25519, unwrap the key, decrypt with AES-256-GCM, compare with SHA-256 |
 | Web app | TypeScript | Source signs, seller lists and seals, buyer pays, decrypts and disputes, all in the browser |
 
 ## Architecture
@@ -125,12 +127,12 @@ flowchart TB
   end
   subgraph EVM["QoreChain EVM lane"]
     direction LR
-    M[ReopenMarket.sol<br/>money, bonds, deadlines]
+    M[LueMarket.sol<br/>money, bonds, deadlines]
     P[pqcVerify / pqcKeyStatus<br/>precompiles]
   end
   subgraph Native["QoreChain Native lane"]
     direction LR
-    J[reopen-judge<br/>rebuild envelope, decrypt, compare]
+    J[lue-judge<br/>rebuild envelope, decrypt, compare]
   end
   S --> W
   D --> W
@@ -143,8 +145,8 @@ flowchart TB
 ```mermaid
 sequenceDiagram
   participant B as Buyer
-  participant M as ReopenMarket (EVM)
-  participant J as reopen-judge (Native)
+  participant M as LueMarket (EVM)
+  participant J as lue-judge (Native)
   participant P as pqcVerify
   B->>M: dispute(offerId)
   Note over M: seller reveals m and xEph, signed, before the deadline
@@ -180,14 +182,14 @@ Every rule, with the byte formats: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 | Guarantee | Module | Covered by |
 |---|---|---|
-| The buyer cannot swap in someone else's keys | `reopen-judge` | case 6 today; contract test planned |
-| The buyer cannot submit chunks the seller never signed | `reopen-judge` | case 3 today; contract test planned |
-| The buyer cannot claim a plaintext the envelope does not open to | `reopen-judge` | case 4 today; contract test planned |
-| A seller who reveals wrong values loses | `reopen-judge` | case 5 today; contract test planned |
-| An edited record loses, even with a real signature attached | `ReopenMarket` + `pqcVerify` | case 2 today; contract test planned |
-| A genuine record for a different ID loses | `ReopenMarket` + `pqcVerify` | case 7 today; contract test planned |
-| A silent seller loses | `ReopenMarket` | planned |
-| A stolen classical key cannot post an offer or reveal | `ReopenMarket` + `pqcKeyStatus` | planned |
+| The buyer cannot swap in someone else's keys | `lue-judge` | case 6 today; contract test planned |
+| The buyer cannot submit chunks the seller never signed | `lue-judge` | case 3 today; contract test planned |
+| The buyer cannot claim a plaintext the envelope does not open to | `lue-judge` | case 4 today; contract test planned |
+| A seller who reveals wrong values loses | `lue-judge` | case 5 today; contract test planned |
+| An edited record loses, even with a real signature attached | `LueMarket` + `pqcVerify` | case 2 today; contract test planned |
+| A genuine record for a different ID loses | `LueMarket` + `pqcVerify` | case 7 today; contract test planned |
+| A silent seller loses | `LueMarket` | planned |
+| A stolen classical key cannot post an offer or reveal | `LueMarket` + `pqcKeyStatus` | planned |
 
 ## Attack → test
 
@@ -215,14 +217,14 @@ Every rule, with the byte formats: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 | Day | Ships | Accepted when |
 |---|---|---|
-| 1 | `reopen-judge` in CosmWasm; gas measured; store-code proposal submitted | Judge call measured under the cap with a real 4 KB record |
-| 2 | `ReopenMarket.sol` with Foundry tests for every row above; allowlist proposal | All rows in "Where the guarantee is enforced" have a passing test |
+| 1 | `lue-judge` in CosmWasm; gas measured; store-code proposal submitted | Judge call measured under the cap with a real 4 KB record |
+| 2 | `LueMarket.sol` with Foundry tests for every row above; allowlist proposal | All rows in "Where the guarantee is enforced" have a passing test |
 | 3 | Web app: sign, list, seal, pay, decrypt, dispute | The six demo beats run end to end on testnet |
 | 4 | Testnet runs with transaction hashes for every case; video | Every case has a hash in this README |
 
 ## Limitations
 
-- Reopen checks that a record matches its source's signature. It does not check the source.
+- Lue checks that a record matches its source's signature. It does not check the source.
 - A dispute makes one buyer's copy public.
 - Records larger than about 24 KB need a chunked judge with a running hash.
 - The Native lane has no access to the key registry, so buyer keys are bound by a hash recorded at purchase instead of read from the registry.

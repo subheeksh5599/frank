@@ -1,4 +1,4 @@
-# Reopen protocol, v0 (design)
+# Lue protocol, v0 (design)
 
 This is the specification the contracts will implement. Every step marked **(checked off chain)** is exercised by `experiments/01-dispute-check/dispute.mjs`; nothing here is deployed yet.
 
@@ -28,7 +28,7 @@ m      ← 32 random bytes                       (seller keeps it)
 xEph   ← fresh X25519 secret                   (seller keeps it)
 kemCt, ssKem ← ML-KEM-1024.Encaps(buyerKemPub; m)
 ssX    ← X25519(xEph, buyerXPub)
-kek    ← HKDF-SHA256(ikm = ssKem ‖ ssX, salt = offerId, info = "reopen-v1 kek", 32)
+kek    ← HKDF-SHA256(ikm = ssKem ‖ ssX, salt = offerId, info = "lue-v1 kek", 32)
 docKey ← 32 random bytes, fresh for this buyer
 wrapped ← AES-256-GCM(kek, nonce = 0¹², aad = offerId).Enc(docKey)
 ct     ← AES-256-GCM(docKey, nonce, aad = offerId).Enc(record)
@@ -88,7 +88,7 @@ Why this split: the EVM has the post-quantum signature precompiles but no ML-KEM
 
 ## Limits taken from the chain
 
-| Limit | Value | Effect on Reopen |
+| Limit | Value | Effect on Lue |
 |---|---|---|
 | `max_message_size` | 65,536 bytes | The judge payload carries `ct` plus about 3.3 KB of keys and values; records above roughly 24 KB (hex-encoded in JSON) are judged in chunks with a running SHA-256 |
 | `max_block_wasm_gas` × `max_tx_wasm_share_bps` | 3,000,000 × 50% = 1,500,000 | The whole judge call must fit; **not measured yet** |

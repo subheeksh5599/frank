@@ -7,7 +7,7 @@ fn rust_matches_the_browser_library_byte_for_byte() {
         let j = v[i..].find('"').unwrap();
         hex(&v[i..i + j])
     };
-    let (ct, ss) = reopen_mlkem::reopen(&get("ek"), &[9u8; 32]).unwrap();
+    let (ct, ss) = lue_mlkem::rebuild(&get("ek"), &[9u8; 32]).unwrap();
     assert_eq!(ct, get("ct"));
     assert_eq!(ss.to_vec(), get("ss"));
     println!("RUST == NOBLE: ct {} bytes and shared secret match", ct.len());

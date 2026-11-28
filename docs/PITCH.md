@@ -1,4 +1,4 @@
-# Reopen · the technical pitch
+# Lue · the technical pitch
 
 ## The problem
 
@@ -19,19 +19,19 @@ Putting the purchase on chain does not fix this by itself. A contract can hold t
 3. The seller seals a fresh key for this buyer only, with both an ML-KEM-1024 layer and an X25519 layer, and posts the encrypted record. The contract checks it against the seller's signed fingerprints as it is posted.
 4. **Honest path:** the buyer decrypts off chain and confirms, or the window closes. Nothing else runs.
 5. **Dispute:** the buyer flags. The seller must reveal the two secret values it used to seal. Silence is treated as cheating.
-6. **Judge, in one transaction:** the EVM contract calls Reopen's Rust contract on the Native lane through the bridge. It rebuilds both layers, recovers the key, decrypts the record, and checks it equals the plaintext the buyer claims. Any mismatch caused by the buyer reverts. Back on the EVM, `pqcVerify` checks the source's signature on that plaintext.
+6. **Judge, in one transaction:** the EVM contract calls Lue's Rust contract on the Native lane through the bridge. It rebuilds both layers, recovers the key, decrypts the record, and checks it equals the plaintext the buyer claims. Any mismatch caused by the buyer reverts. Back on the EVM, `pqcVerify` checks the source's signature on that plaintext.
 7. Valid signature for the right record ID: the buyer loses the bond. Anything else: the buyer is refunded and the seller's bond is taken.
 
 Full specification: [PROTOCOL.md](PROTOCOL.md).
 
 ## Why QoreChain is load-bearing
 
-| QoreChain feature | What Reopen uses it for |
+| QoreChain feature | What Lue uses it for |
 |---|---|
 | `pqcVerify`, `pqcKeyStatus` | Every offer, reveal and source signature is ML-DSA-87, checked on chain |
 | The Native (CosmWasm) lane | Runs ML-KEM-1024, X25519, AES-GCM and SHA-256 that the EVM cannot afford |
 | The `0x0901` bridge | One atomic transaction: a revert on either side undoes both |
-| Governance allowlist | Reopen's own Native contract, approved and pinned |
+| Governance allowlist | Lue's own Native contract, approved and pinned |
 | Hybrid sealing (ML-KEM-1024 + X25519) | The same two layers QoreChain's own sealing kit uses |
 
 Take away the Native lane and there is no judge. Take away the signature precompiles and there is no source to check against.
@@ -66,7 +66,7 @@ The tech-usage figure assumes the Native contract is approved in time. Without i
 
 ## Limits
 
-- Reopen proves a record **is what its source signed**. It cannot prove the source told the truth.
+- Lue proves a record **is what its source signed**. It cannot prove the source told the truth.
 - A dispute makes that buyer's copy public. Fresh keys per buyer keep it to that one copy.
 - The judge runs in one call only if it fits under the Native gas cap; larger records are judged in chunks.
 

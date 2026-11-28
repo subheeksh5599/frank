@@ -1,4 +1,4 @@
-// Experiment 01: the Reopen dispute check, run off chain in Node.
+// Experiment 01: the Lue dispute check, run off chain in Node.
 //
 // The seller seals one record to one buyer with BOTH an ML-KEM-1024 layer and an
 // X25519 layer, choosing the two secret values itself. In a dispute the seller
@@ -36,7 +36,7 @@ function seal(plain, offerId) {
   const xEph = x25519.utils.randomSecretKey();
   const { cipherText: kemCt, sharedSecret: ssKem } = ml_kem1024.encapsulate(buyerKem.publicKey, m);
   const ssX = x25519.getSharedSecret(xEph, buyerX.publicKey);
-  const kek = hkdf(sha256, cat(ssKem, ssX), offerId, enc.encode('reopen-v1 kek'), 32);
+  const kek = hkdf(sha256, cat(ssKem, ssX), offerId, enc.encode('lue-v1 kek'), 32);
   const docKey = randomBytes(32);
   const wrapped = gcm(kek, new Uint8Array(12), offerId).encrypt(docKey);
   const nonce = randomBytes(12);
@@ -54,7 +54,7 @@ function judge(offer, delivery, reveal, buyerPub, claimed) {
   if (!eq(sha256(cipherText), offer.kemCtHash)) return 'SELLER_CHEATED (revealed m does not rebuild the sealed key)';
   if (!eq(x25519.getPublicKey(reveal.xEph), offer.xEphPub)) return 'SELLER_CHEATED (revealed X25519 secret does not match)';
   const ssX = x25519.getSharedSecret(reveal.xEph, buyerPub.x);
-  const kek = hkdf(sha256, cat(ssKem, ssX), offer.offerId, enc.encode('reopen-v1 kek'), 32);
+  const kek = hkdf(sha256, cat(ssKem, ssX), offer.offerId, enc.encode('lue-v1 kek'), 32);
   let docKey, plain;
   try { docKey = gcm(kek, new Uint8Array(12), offer.offerId).decrypt(delivery.wrapped); } catch { return 'SELLER_CHEATED (wrapped key does not open)'; }
   if (!eq(sha256(docKey), offer.docKeyHash)) return 'SELLER_CHEATED (document key fingerprint mismatch)';
@@ -72,7 +72,7 @@ const tryJudge = (label, ...a) => { try { console.log(label.padEnd(34), judge(..
 const offerId = enc.encode('offer-1');
 
 const honest = seal(signed(body), offerId);
-const plainOf = (s) => gcm(gcm(hkdf(sha256, cat(ml_kem1024.decapsulate(s.kemCt, buyerKem.secretKey), x25519.getSharedSecret(buyerX.secretKey, s.offer.xEphPub)), offerId, enc.encode('reopen-v1 kek'), 32), new Uint8Array(12), offerId).decrypt(s.wrapped), s.nonce, offerId).decrypt(s.ct);
+const plainOf = (s) => gcm(gcm(hkdf(sha256, cat(ml_kem1024.decapsulate(s.kemCt, buyerKem.secretKey), x25519.getSharedSecret(buyerX.secretKey, s.offer.xEphPub)), offerId, enc.encode('lue-v1 kek'), 32), new Uint8Array(12), offerId).decrypt(s.wrapped), s.nonce, offerId).decrypt(s.ct);
 console.log('buyer decrypts off chain:          ', new TextDecoder().decode(plainOf(honest).slice(2, 2 + body.length)));
 
 const rv = (s) => ({ m: s.m, xEph: s.xEph });
