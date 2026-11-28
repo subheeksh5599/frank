@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+RUNBOOK.md
+node_modules/
+target/
+vec.json
+.DS_Store
