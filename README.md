@@ -2,65 +2,61 @@
 
 # LUE
 
-### Pay for a sealed record. If it isn't what its source signed, the chain opens it and refunds you.
+### Prove what a sealed message said. On chain, post-quantum, and only while it matters.
 
-*Lue* is Finnish for "read!" The chain reads the record so nobody has to take the seller's word for it.
+*Lue* is Finnish for "read!"
 
-![Status](https://img.shields.io/badge/status-design%20%2B%20day--one%20checks-f59e0b)
+![Status](https://img.shields.io/badge/status-design%20%2B%20reference%20implementation-f59e0b)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
-![Checks](https://img.shields.io/badge/day--one%20checks-4%20Rust%20tests%20%C2%B7%207%2F7%20dispute%20cases-2ecc71)
-![Stack](https://img.shields.io/badge/Solidity%20%C2%B7%20Rust%2FCosmWasm%20%C2%B7%20ML--KEM--1024%20%C2%B7%20ML--DSA--87-14151a)
+![Tests](https://img.shields.io/badge/reference%20tests-14%20passing-2ecc71)
+![Stack](https://img.shields.io/badge/QoreSeal%20hybrid%20%C2%B7%20ML--DSA--87%20%C2%B7%20Solidity-14151a)
 
 [![Protocol](https://img.shields.io/badge/read-the%20protocol-2563eb)](docs/PROTOCOL.md)
 [![Pitch](https://img.shields.io/badge/read-the%20pitch-2563eb)](docs/PITCH.md)
 [![Evidence](https://img.shields.io/badge/check-the%20evidence-2563eb)](docs/EVIDENCE.md)
-[![Run it](https://img.shields.io/badge/run-the%20day--one%20checks-24292f)](#-run-the-day-one-checks)
+[![Run it](https://img.shields.io/badge/run-the%20tests-24292f)](#-run-the-reference-tests)
 
 </div>
 
-**Status: the protocol is specified and its core cryptography runs off chain. No contract is deployed yet.** Every row below says what exists today.
+**Status: the protocol is specified and its reference implementation passes 14 tests against the real QoreSeal kit. No contract is deployed yet.** Every row below says what exists today.
 
-Lue is a marketplace for records someone else vouches for: a garage's inspection report, a lab result, a registry extract. The record is sealed to the buyer with ML-KEM-1024 and X25519. If the buyer says it's wrong, the seller has to reveal how it sealed the record, and **QoreChain itself rebuilds the envelope, decrypts it, and checks the source's ML-DSA-87 signature in one transaction**. No arbiter, no support ticket, no key published to the world on the honest path.
+Lue lets the recipient of an end-to-end encrypted message prove to a contract exactly what it said and who sent it. Their key stays secret, their other messages stay sealed, the sender cannot deny it and the recipient cannot invent it. Messages are sealed with QoreSeal (ML-KEM-1024 + X25519). Every message is signed with a short-lived ML-DSA-87 key bound to the sender's registered key, and the contract checks reports with `pqcVerify`. When the window closes, the sender publishes the short-lived key's seed, so an old leaked message proves nothing anymore.
 
 ```
-SEALED TO YOU  ≠  READABLE BY ANYONE        a dispute opens one copy, never the others
-SIGNED BY THE SOURCE  ≠  SIGNED BY THE SELLER    the seller cannot vouch for junk
-EVM HOLDS THE MONEY  +  NATIVE RUNS THE CRYPTO   one transaction, both sides or neither
+SEALED      ≠  UNPROVABLE       the recipient can prove one message without opening the rest
+SIGNED      ≠  FOREVER          reports close with the epoch; after that anyone could have forged it
+ONE ENVELOPE = ONE MESSAGE      a sender who commits to one text and seals another is refused
 ```
 
 ## Live status
 
-Chain figures read at `qorechain-diana` height 10,921,289.
+Chain figures read at `qorechain-diana` height 10,922,840.
 
 | Surface | Status | The evidence |
 |---|---|---|
 | Protocol specification | Done | [docs/PROTOCOL.md](docs/PROTOCOL.md) |
-| Dispute check, off chain (hybrid ML-KEM-1024 + X25519, ML-DSA-87 source signature) | Done: 7 of 7 cases decided as designed | `experiments/01-dispute-check/dispute.mjs`, output below |
-| ML-KEM-1024 in Rust for the Native lane | Done: compiles to a 92,087-byte wasm, equal to the browser library byte for byte | `experiments/02-rust-mlkem` |
-| Bridge enabled on testnet, 64 KiB payloads | Done (read from chain) | [docs/EVIDENCE.md](docs/EVIDENCE.md#chain-parameters-qorechain-testnet-qorechain-diana) |
-| Judge call under the 1,500,000 Native gas cap | **Not measured** | Gate 1 |
-| Native contract (CosmWasm) | Not built | Build plan, day 1 |
-| EVM market contract | Not built | Build plan, day 2 |
-| Store-code and allowlist proposals | Not submitted | Gate 3 |
-| Web app | Not built | Build plan, day 3 |
+| Reference implementation on the real QoreSeal 0.1.0 kit, hybrid mode | Done: 14 of 14 tests pass | `experiments/01-franking/lue.mjs`, output below |
+| On-chain cost of one reported message | Estimated at about 84,000 gas from QoreChain's published `pqcVerify` pricing; not measured | [docs/PROTOCOL.md](docs/PROTOCOL.md#costs-from-the-chains-own-figures) |
+| `LueEpochs` and `LueReports` contracts | Not built | Build plan, day 1 |
+| Web app | Not built | Build plan, days 2-3 |
+| Testnet deployment | Not done | Build plan, day 3 |
 
 ## The 20-second pitch
 
-You buy a used car's inspection report from a dealer. Today you get a PDF and hope. With Lue, the garage signs the report, the dealer seals it to you and posts a bond, and you pay. If the report is edited, belongs to another car, or never arrives, you flag it. The dealer must reveal its sealing values; QoreChain's Native lane rebuilds the envelope and decrypts it, the EVM checks the garage's post-quantum signature, and the money moves in the same transaction. Try to frame an honest dealer and your own transaction reverts.
+Alice sends Bob sealed messages. If one is a threat, Bob can file a report that the chain itself checks: the exact words, from Alice's registered key, in the order she sent them. Bob can't change a word, drop a message or pin it on someone else, and Alice can't deny it. A moderator can be the only one who reads it. Once the epoch closes, Alice publishes the epoch key's seed and anyone could have forged her old messages, so a leak from last month proves nothing. Accountable now, deniable later.
 
 ## Table of contents
 
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
-- [Run the day-one checks](#-run-the-day-one-checks)
+- [Run the reference tests](#-run-the-reference-tests)
 - [What Lue is NOT](#what-lue-is-not)
 - [The problem I set out to solve](#the-problem-i-set-out-to-solve)
 - [What I'm building](#what-im-building)
 - [Architecture](#architecture)
-- [The dispute, step by step](#the-dispute-step-by-step)
+- [A report, step by step](#a-report-step-by-step)
 - [Where the guarantee is enforced](#where-the-guarantee-is-enforced)
 - [Attack → test](#attack--test)
-- [Gates](#gates)
 - [Build plan](#build-plan)
 - [Limitations](#limitations)
 - [Security](#security)
@@ -68,48 +64,47 @@ You buy a used car's inspection report from a dealer. Today you get a PDF and ho
 - [Documentation](#documentation)
 - [License](#license)
 
-## ▶ Run the day-one checks
+## ▶ Run the reference tests
 
 ```
-$ cd experiments && npm install && npm run -s dispute
-buyer decrypts off chain:           Inspection report VIN-TEST-0001: brakes pass, odometer 48,210 km.
-1 honest seller, buyer disputes:   BUYER_LOST (record carries a valid source signature)
-2 seller swaps in an edited record: SELLER_CHEATED (source signature invalid)
-3 buyer submits a tampered chunk:  REVERT: encrypted record is not the one the seller signed
-4 buyer claims a different text:   REVERT: buyer's claimed plaintext is not what the envelope opens to
-5 seller reveals a wrong m:        SELLER_CHEATED (revealed m does not rebuild the sealed key)
-6 dispute with someone else's key: REVERT: buyer keys do not match the hash recorded at purchase
-7 seller sends a different car:    SELLER_CHEATED (source signature invalid)
+$ cd experiments && npm install && npm test
+✔ the recipient opens a franked message and sees the committed text (0.537667ms)
+✔ a single message is verified on report (5.078084ms)
+✔ a run of three consecutive messages is verified on report (14.283625ms)
+✔ an edited word is refused (0.20375ms)
+✔ the sender's signature moved onto a different envelope is refused (11.137417ms)
+✔ a message franked to bob cannot be reported as if carol received it (4.683791ms)
+✔ a sender who commits to one text and seals another is rejected before anything is shown (13.708125ms)
+✔ a key not bound by the sender cannot sign as the sender (18.886042ms)
+✔ dropping the middle message from a report is refused (9.512917ms)
+✔ reordering messages in a report is refused (10.012625ms)
+✔ a report filed after the epoch expired is refused (0.095542ms)
+✔ once the epoch key seed is published, anyone can forge a frank that verifies cryptographically (17.027459ms)
+✔ a sealed report opens only for the moderator, who can verify it (17.509916ms)
+✔ signatures are ML-DSA-87 and envelopes are hybrid QoreSeal (2.452292ms)
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
 ```
-
-```
-$ npm run -s vector && cd 02-rust-mlkem && cargo test -q -- --nocapture
-vec.json written: ek 1568 B, ct 1568 B
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-RUST == NOBLE: ct 1568 bytes and shared secret match
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-```
-
-What each case means: [experiments/README.md](experiments/README.md).
 
 ## What Lue is NOT
 
-- **Not a new idea in general.** Contracts that judge "you sent me the wrong file" have been studied since 2016. Lue's twist is narrow: the decryption key stays sealed to the buyer with ML-KEM-1024 + X25519 on the honest path, and the chain itself rebuilds that envelope during a dispute. The earlier work is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work-lue-builds-on).
-- **Not a truth oracle.** It proves a record is what its source signed, for the record ID the offer named. It cannot prove the garage inspected the brakes honestly.
-- **Not an escrow with a human in the loop.** Nobody can override a verdict, including us.
-- **Not private after a dispute.** Revealing the sealing values makes that one buyer's copy public. Each buyer gets a fresh key, so other copies stay sealed.
+- **Not a new mechanism.** Message franking has existed since 2016, and the research behind it is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work). What Lue adds is the post-quantum construction, a contract as the verifier, and deniability enforced by the chain's block height.
+- **Not a messenger.** Lue is the reporting layer for sealed messages. The web app is a minimal client to show it working.
+- **Not metadata-private.** Who sends to whom is visible on chain. Only the content is sealed.
+- **Not permanent proof.** Proof lasts as long as the epoch, by design.
 
 ## The problem I set out to solve
 
-Records that matter are vouched for by one party and sold by another. The buyer cannot check the record before paying without the seller giving it away, and cannot get money back afterwards without someone deciding who is lying. Contracts that try to judge this publish the decryption key, which destroys privacy, or rely on pairing-based encryption that a quantum computer will break. On top of that, the EVM cannot afford ML-KEM-1024: there is no precompile, and running it in plain Solidity would cost millions of gas.
+Encryption that nobody else can read is also encryption nobody else can check. Recipients of abuse, fraud or broken promises in sealed messages have nothing but screenshots. Franking fixes this, but where it is deployed a company's server is the only verifier, and every deployed or published variant rests on cryptography a quantum computer breaks. Making franked messages permanently provable also creates the opposite harm: any leaked message becomes evidence forever. The earlier fix for that, designated-verifier signatures, is classical too.
 
 ## What I'm building
 
 | Piece | Language | Job |
 |---|---|---|
-| `LueMarket` | Solidity, EVM lane | Offers, payments, bonds, deadlines; `pqcKeyStatus` and `pqcVerify` on every offer, reveal and source signature |
-| `lue-judge` | Rust, CosmWasm, Native lane | Rebuild ML-KEM-1024 and X25519, unwrap the key, decrypt with AES-256-GCM, compare with SHA-256 |
-| Web app | TypeScript | Source signs, seller lists and seals, buyer pays, decrypts and disputes, all in the browser |
+| `LueEpochs` | Solidity | Registers epoch keys; checks the binding to the sender's long-term key with `pqcKeyStatus` and `pqcVerify`; stores the published seed after expiry |
+| `LueReports` | Solidity | Checks reported messages (commitment, signature, order, window) and records reports, public or sealed |
+| Web app | TypeScript | Send, open, report and moderate, with all sealing and opening in the browser through QoreSeal |
 
 ## Architecture
 
@@ -117,137 +112,127 @@ Records that matter are vouched for by one party and sold by another. The buyer 
 flowchart TB
   subgraph People
     direction LR
-    S[Source<br/>signs records, ML-DSA-87]
-    D[Seller<br/>lists, seals, bonds]
-    B[Buyer<br/>pays, decrypts, disputes]
+    A[Sender<br/>franks and seals]
+    B[Recipient<br/>opens and reports]
+    M[Moderator<br/>reads sealed reports]
   end
   subgraph Browser
     direction LR
-    W[Web app<br/>seal and open, ML-KEM-1024 + X25519]
+    W[Web app<br/>QoreSeal hybrid seal and open, ML-DSA-87 signing]
   end
-  subgraph EVM["QoreChain EVM lane"]
+  subgraph Chain["QoreChain"]
     direction LR
-    M[LueMarket.sol<br/>money, bonds, deadlines]
+    E[LueEpochs.sol<br/>epoch keys, expiry, published seeds]
+    R[LueReports.sol<br/>commitment, signature, order, window]
     P[pqcVerify / pqcKeyStatus<br/>precompiles]
+    K[KEM key registry<br/>recipient and moderator keys]
   end
-  subgraph Native["QoreChain Native lane"]
-    direction LR
-    J[lue-judge<br/>rebuild envelope, decrypt, compare]
-  end
-  S --> W
-  D --> W
+  A --> W
   B --> W
-  W --> M
-  M --> P
-  M -- "0x0901 bridge, synchronous" --> J
+  M --> W
+  W --> E
+  W --> R
+  W --> K
+  E --> P
+  R --> P
+  R --> E
 ```
 
 ```mermaid
 sequenceDiagram
-  participant B as Buyer
-  participant M as LueMarket (EVM)
-  participant J as lue-judge (Native)
+  participant B as Recipient (browser)
+  participant R as LueReports
+  participant E as LueEpochs
   participant P as pqcVerify
-  B->>M: dispute(offerId)
-  Note over M: seller reveals m and xEph, signed, before the deadline
-  B->>M: judge(offerId, buyer keys, claimed plaintext)
-  M->>J: rebuild envelope and decrypt
-  alt buyer keys, chunks or claimed text don't match
-    J-->>M: revert, whole transaction undone
-  else seller's values don't rebuild the envelope
-    J-->>M: SellerCheated
-  else decrypts to the claimed text
-    J-->>M: Decrypted
-    M->>P: source signature over recordId and body
-    P-->>M: valid or invalid
+  B->>B: open envelope, recompute commitment, check signature
+  B->>R: report(posts, franking keys and texts, or a blob sealed to the moderator)
+  R->>E: epoch key and expiry for each message
+  alt block.number > expiry
+    R-->>B: refused, reported after the epoch expired
+  else
+    R->>R: commitment and order checks
+    R->>P: signature over commitment, envelope hash, recipient, previous hash
+    P-->>R: valid or invalid
+    R-->>B: report recorded, or refused with the reason
   end
-  M-->>B: refund and seller's bond, or buyer's bond to the seller
 ```
 
-Money and post-quantum signatures cross from the browser to the EVM lane. Only the dispute crosses to the Native lane, as one synchronous call where a revert on either side undoes both.
+Only commitments, signatures and envelope hashes cross from the browser to the chain. Plaintext crosses only in a public report the recipient chooses to make.
 
-## The dispute, step by step
+## A report, step by step
 
-1. **Pay.** The buyer sends price plus a small bond, and the contract records `sha256(kemPub ‖ xPub)`.
-2. **Deliver.** The seller posts the sealed key and the encrypted record. The contract checks both against the seller's signed fingerprints as they arrive.
-3. **Flag.** The buyer disputes. That is all the buyer does at this step.
-4. **Reveal.** The seller posts the two values it sealed with, signed with ML-DSA-87. No reveal before the deadline means the seller loses.
-5. **Judge.** Anyone calls it. The Native contract checks the buyer's keys against the purchase hash, rebuilds both layers, unwraps and checks the document key, decrypts, and requires the result to equal the buyer's claimed plaintext.
-6. **Verify the source.** The EVM runs `pqcVerify` on that plaintext against the source key, over the record ID the offer named.
-7. **Settle.** Funds move in the same transaction.
+1. **Epoch.** The sender registers a short-lived ML-DSA-87 key, bound by a signature from their registered long-term key and an expiry height.
+2. **Send.** Each message goes out as a QoreSeal hybrid envelope carrying a random franking key. Outside it sit a commitment and the epoch key's signature over the commitment, the envelope hash, the recipient and the previous message's hash.
+3. **Open.** The recipient's browser recomputes the commitment and refuses to show a message that does not match.
+4. **Report.** The recipient submits one message or a consecutive run. A public report includes the texts; a sealed report seals them to the moderator.
+5. **Check.** The contract checks the window, the commitment (public reports), the order and each signature, then records the report with its block.
+6. **Close.** After expiry the sender publishes the epoch seed. Old messages become forgeable by anyone, and the contract accepts no more reports for that epoch.
 
-Every rule, with the byte formats: [docs/PROTOCOL.md](docs/PROTOCOL.md).
+Exact byte formats: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Where the guarantee is enforced
 
 | Guarantee | Module | Covered by |
 |---|---|---|
-| The buyer cannot swap in someone else's keys | `lue-judge` | case 6 today; contract test planned |
-| The buyer cannot submit chunks the seller never signed | `lue-judge` | case 3 today; contract test planned |
-| The buyer cannot claim a plaintext the envelope does not open to | `lue-judge` | case 4 today; contract test planned |
-| A seller who reveals wrong values loses | `lue-judge` | case 5 today; contract test planned |
-| An edited record loses, even with a real signature attached | `LueMarket` + `pqcVerify` | case 2 today; contract test planned |
-| A genuine record for a different ID loses | `LueMarket` + `pqcVerify` | case 7 today; contract test planned |
-| A silent seller loses | `LueMarket` | planned |
-| A stolen classical key cannot post an offer or reveal | `LueMarket` + `pqcKeyStatus` | planned |
+| The recipient cannot change a word | `LueReports`, commitment check | `an edited word is refused` |
+| The signature cannot be moved to another envelope | `LueReports`, signature over the envelope hash | `the sender's signature moved onto a different envelope is refused` |
+| A message cannot be passed off as sent to someone else | `LueReports`, recipient under the signature | `a message franked to bob cannot be reported as if carol received it` |
+| One envelope opens to one message | browser, commitment check before display | `a sender who commits to one text and seals another is rejected before anything is shown` |
+| Only keys the sender bound can sign as the sender | `LueEpochs`, binding checked with `pqcKeyStatus` + `pqcVerify` | `a key not bound by the sender cannot sign as the sender` |
+| A report cannot drop or reorder messages | `LueReports`, previous-hash chain | `dropping the middle message from a report is refused`, `reordering messages in a report is refused` |
+| Old messages stop counting | `LueReports` window, `LueEpochs` seed | `a report filed after the epoch expired is refused`, `once the epoch key seed is published, anyone can forge a frank that verifies cryptographically` |
+| Sealed reports are readable only by the moderator | QoreSeal to the moderator's key | `a sealed report opens only for the moderator, who can verify it` |
+
+All rows are tested in the reference implementation. The Foundry tests for the contracts are next.
 
 ## Attack → test
 
 | The abuse | The answer |
 |---|---|
-| Seller delivers junk, then claims it was fine | Source signature fails, seller's bond is taken (case 2) |
-| Seller delivers a real report for a different car | Signature covers the record ID, seller loses (case 7) |
-| Seller seals with one value and reveals another | Re-encapsulation does not match, seller loses (case 5) |
-| Seller never answers the dispute | Deadline refunds the buyer (planned) |
-| Buyer edits a chunk to frame the seller | Chunk fingerprint mismatch, transaction reverts (case 3) |
-| Buyer claims the envelope opened to something else | Decryption ≠ claim, transaction reverts (case 4) |
-| Buyer disputes with another person's keys | Key hash mismatch, transaction reverts (case 6) |
-| Attacker with the seller's stolen ECDSA key | Every offer and reveal needs ML-DSA-87 (planned) |
-| Record recorded today, broken by a quantum computer later | Key derived from both ML-KEM-1024 and X25519 |
-
-## Gates
-
-| # | Gate | Status | If it fails |
-|---|---|---|---|
-| 1 | One judge call under 1,500,000 Native gas (`max_block_wasm_gas` 3,000,000 × 50%) | Not measured | Split the call; if ML-KEM alone does not fit, the design changes |
-| 2 | A failing Native call reverts the EVM transaction | Documented by QoreChain; confirm with one testnet call | Two-step settle |
-| 3 | Store-code and allowlist proposals pass. The allowlist update replaces the whole list, so it must carry every current entry | Not submitted | No cross-engine judge |
+| Recipient edits the reported text | Commitment mismatch, refused |
+| Recipient staples a real signature onto a fake envelope | Envelope hash is signed, refused |
+| Recipient claims a message sent to Bob was sent to them | Recipient is signed, refused |
+| Recipient cherry-picks one line out of a thread | Previous-hash chain, refused |
+| Sender seals a different text from the one it committed to | Recipient's browser refuses to show it |
+| Attacker with the sender's stolen ordinary key signs as the sender | Only epoch keys bound by the registered ML-DSA-87 key count |
+| Someone digs up a leaked message from last year | Epoch expired, seed published, worthless as proof |
+| Messages recorded today, broken by a quantum computer later | ML-KEM-1024 + X25519 for content, ML-DSA-87 for signatures |
 
 ## Build plan
 
 | Day | Ships | Accepted when |
 |---|---|---|
-| 1 | `lue-judge` in CosmWasm; gas measured; store-code proposal submitted | Judge call measured under the cap with a real 4 KB record |
-| 2 | `LueMarket.sol` with Foundry tests for every row above; allowlist proposal | All rows in "Where the guarantee is enforced" have a passing test |
-| 3 | Web app: sign, list, seal, pay, decrypt, dispute | The six demo beats run end to end on testnet |
-| 4 | Testnet runs with transaction hashes for every case; video | Every case has a hash in this README |
+| 1 | `LueEpochs.sol`, `LueReports.sol`, Foundry tests for every row above | Every guarantee has a passing contract test and gas is measured |
+| 2 | Web app: send, open, report, moderate | The seven demo beats in [docs/PITCH.md](docs/PITCH.md) run locally |
+| 3 | Testnet deployment, demo accounts registered with proof of possession | Every refusal has a transaction hash in this README |
+| 4 | Video | Under three minutes, every beat on testnet |
 
 ## Limitations
 
-- Lue checks that a record matches its source's signature. It does not check the source.
-- A dispute makes one buyer's copy public.
-- Records larger than about 24 KB need a chunked judge with a running hash.
-- The Native lane has no access to the key registry, so buyer keys are bound by a hash recorded at purchase instead of read from the registry.
+- Who talks to whom is visible on chain.
+- During an epoch, franked messages are not deniable. That is what makes reports work.
+- Forwarded messages are not traced to their author in v0.
+- Lue only works between people who both use it.
 
 ## Security
 
 - No keys, seed phrases or `.env` files are committed; `.env.example` lists the variables with blank values.
-- The key that seals the record derives from both ML-KEM-1024 and X25519, so breaking one layer alone opens nothing.
-- Each buyer gets a fresh document key.
+- Sealing uses QoreSeal hybrid mode, so content stays sealed while either ML-KEM-1024 or X25519 holds.
+- Long-term keys are accepted only with proof of possession, as QoreChain's `IQorePQC` interface requires.
 - Nothing here has been audited yet.
 
 ## Tech stack
 
-Solidity (Foundry) on the QoreChain EVM lane · Rust (CosmWasm) on the QoreChain Native lane · `ml-kem` (RustCrypto) · `@noble/post-quantum`, `@noble/curves`, `@noble/ciphers`, `@noble/hashes` · ML-KEM-1024, X25519, ML-DSA-87, AES-256-GCM, HKDF-SHA256.
+`@qorechain/qoreseal` 0.1.0 (ML-KEM-1024 + X25519 + AES-256-GCM) · `@noble/post-quantum` (ML-DSA-87) · `@noble/hashes` (SHA-256) · Solidity (Foundry) on the QoreChain EVM with the `pqcVerify` and `pqcKeyStatus` precompiles.
 
 ## Documentation
 
 | File | What it holds |
 |---|---|
-| [docs/PROTOCOL.md](docs/PROTOCOL.md) | Byte formats, state machine, the judge call, chain limits |
-| [docs/PITCH.md](docs/PITCH.md) | Problem, mechanism, demo beats, self-estimate, kill checks |
-| [docs/EVIDENCE.md](docs/EVIDENCE.md) | Every figure with its source, prior work, field scan |
-| [experiments/README.md](experiments/README.md) | Day-one checks and their output |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | Byte formats, the checks, guarantees mapped to tests, costs |
+| [docs/PITCH.md](docs/PITCH.md) | Problem, mechanism, demo beats, self-estimate, day-one checks |
+| [docs/EVIDENCE.md](docs/EVIDENCE.md) | Prior work, QoreChain facts with sources, field scan |
+| [experiments/README.md](experiments/README.md) | The reference tests and their output |
 
 ## License
 

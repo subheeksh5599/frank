@@ -2,78 +2,70 @@
 
 ## The problem
 
-People pay for documents that someone else vouches for: a used car's inspection report from a garage, a lab result, a land-registry extract. The seller sends a PDF and the buyer trusts it. If it is fake, edited, or for a different car, the buyer's only recourse is an argument.
+End-to-end encryption means nobody but the recipient can read a message. It also means nobody else can ever check what a message said. When a sealed message carries a threat, a scam or a promise that is later denied, the recipient has a screenshot, and a screenshot proves nothing.
 
-Putting the purchase on chain does not fix this by itself. A contract can hold the money, but it cannot look inside an encrypted file, so somebody still has to decide who is lying.
+The fix has existed since 2016 under the name *message franking*: the sender commits to each message, and the recipient can later reveal the message plus the opening to a moderator who checks the commitment. One large messenger shipped it. It has two limits that matter here:
 
-## Why it cannot be done today
+- **A company has to check the report.** The commitment is stamped by the messenger's own server, and only that server can verify it.
+- **It is not post-quantum.** The deployed scheme and the research schemes that add deniability rely on classical signatures or pairing assumptions.
 
-- **The usual trick publishes the key.** Fair-exchange contracts that judge disputes have the seller post the decryption key on chain, where everyone can read it. Fine for public data, useless for a private report.
-- **The newer trick is not post-quantum.** Encryption you can check before paying exists, but it rests on pairing maths that a quantum computer breaks, and it also releases the key on chain.
-- **The EVM cannot afford ML-KEM.** There is no ML-KEM precompile, and running ML-KEM-1024 in plain Solidity would cost millions of gas.
+## What Lue does
 
-## The mechanism
+Lue is franking for QoreSeal, checked by a contract and post-quantum end to end.
 
-1. The **source** signs each record with ML-DSA-87, over the record ID and the body.
-2. The **seller** lists it on the EVM with a bond. The buyer pays with a smaller bond and records a hash of their ML-KEM-1024 and X25519 public keys.
-3. The seller seals a fresh key for this buyer only, with both an ML-KEM-1024 layer and an X25519 layer, and posts the encrypted record. The contract checks it against the seller's signed fingerprints as it is posted.
-4. **Honest path:** the buyer decrypts off chain and confirms, or the window closes. Nothing else runs.
-5. **Dispute:** the buyer flags. The seller must reveal the two secret values it used to seal. Silence is treated as cheating.
-6. **Judge, in one transaction:** the EVM contract calls Lue's Rust contract on the Native lane through the bridge. It rebuilds both layers, recovers the key, decrypts the record, and checks it equals the plaintext the buyer claims. Any mismatch caused by the buyer reverts. Back on the EVM, `pqcVerify` checks the source's signature on that plaintext.
-7. Valid signature for the right record ID: the buyer loses the bond. Anything else: the buyer is refunded and the seller's bond is taken.
+1. The sender seals each message with QoreSeal in hybrid mode (ML-KEM-1024 + X25519). Inside the envelope sits a random franking key; outside it sits a SHA-256 commitment to the message.
+2. The sender signs the commitment, the envelope hash, the recipient and the hash of the previous message with a short-lived ML-DSA-87 **epoch key**. The epoch key is bound on chain to the sender's registered long-term key.
+3. The recipient's browser opens the envelope, recomputes the commitment, and refuses to show anything that does not match.
+4. To report, the recipient hands the franking key and the text to the `LueReports` contract, or seals them to a moderator's registered key. The contract checks the commitment and the signature with `pqcVerify` and records the report with its block height.
+5. When the epoch expires, the contract stops accepting reports for it, and the sender publishes the epoch key's seed. From then on anyone could forge a message in that epoch, so an old leaked message proves nothing anywhere else.
 
-Full specification: [PROTOCOL.md](PROTOCOL.md).
+**Accountable inside the window, deniable after it.** Earlier schemes get deniability from designated-verifier signatures built on classical assumptions. Lue gets it from an expiry that only a chain can enforce, using nothing but ML-DSA-87 and SHA-256.
 
 ## Why QoreChain is load-bearing
 
 | QoreChain feature | What Lue uses it for |
 |---|---|
-| `pqcVerify`, `pqcKeyStatus` | Every offer, reveal and source signature is ML-DSA-87, checked on chain |
-| The Native (CosmWasm) lane | Runs ML-KEM-1024, X25519, AES-GCM and SHA-256 that the EVM cannot afford |
-| The `0x0901` bridge | One atomic transaction: a revert on either side undoes both |
-| Governance allowlist | Lue's own Native contract, approved and pinned |
-| Hybrid sealing (ML-KEM-1024 + X25519) | The same two layers QoreChain's own sealing kit uses |
+| QoreSeal (hybrid ML-KEM-1024 + X25519) | Every message and every sealed report |
+| KEM key registry | Recipients' and moderators' sealing keys |
+| `pqcKeyStatus` with proof of possession | Binds each epoch key to the sender's registered long-term key |
+| `pqcVerify` | Checks every reported message on chain |
+| Block height | The report window and the point after which old messages carry no weight |
 
-Take away the Native lane and there is no judge. Take away the signature precompiles and there is no source to check against.
+Remove the chain and the report goes back to being "trust our server".
 
 ## Demo beats
 
-1. **Honest sale.** A car report clears; the chain shows only ciphertext.
-2. **Edited report.** A seller changes one digit of the odometer. Dispute: seller's bond taken, buyer refunded, in one transaction.
-3. **Wrong car.** A genuine, signed report for another vehicle. Refused, because the signature covers the record ID.
-4. **Framing attempt.** A buyer submits a tampered chunk, then a different claimed text. Both revert; the buyer's bond goes to the seller.
-5. **Silent seller.** No reveal before the deadline; refund is automatic.
-6. **Stolen classical key.** An attacker holding the seller's ordinary key cannot post an offer or a reveal.
-
-The source in the demo is a test key we run, and we say so on screen.
-
-## Who pays
-
-Buyers pay the seller's price. The seller's bond is what makes the promise worth something. Disputes cost gas, paid by whoever calls the judge; the loser's bond covers it.
+1. Alice sends Bob three sealed messages. The chain shows only ciphertext.
+2. Bob files a sealed report on all three. The contract records it; only the moderator can read the text.
+3. Bob edits one word and reports again. Refused.
+4. Bob drops the middle message from the report. Refused.
+5. Bob attaches Alice's signature to a different envelope. Refused.
+6. Alice commits to one text and seals another. Bob's browser rejects it before showing anything.
+7. The epoch expires and Alice publishes its seed. Anyone can now forge an "Alice" message in that epoch, and the contract refuses it, along with every late report.
 
 ## Self-estimate against the published judging criteria
 
 | Criterion | Weight | Estimate |
 |---|---|---|
-| Works as described | 25 | 19 |
-| QoreChain tech usage | 25 | 24 |
+| Works as described | 25 | 21 |
+| QoreChain tech usage | 25 | 23 |
 | Post-quantum correctness | 20 | 19 |
-| Originality | 15 | 12 |
-| Clarity and UX | 15 | 10 |
-| **Total** | **100** | **84** |
+| Originality | 15 | 14 |
+| Clarity and UX | 15 | 11 |
+| **Total** | **100** | **88** |
 
-The tech-usage figure assumes the Native contract is approved in time. Without it there is no cross-engine judge, and the total falls to about 70.
+Originality is capped because franking is a known mechanism; what is new is the post-quantum construction, the contract as verifier and the chain-enforced deniability window. Clarity is the weakest column: lead with "prove what a sealed message said", not with "franking".
 
 ## Limits
 
-- Lue proves a record **is what its source signed**. It cannot prove the source told the truth.
-- A dispute makes that buyer's copy public. Fresh keys per buyer keep it to that one copy.
-- The judge runs in one call only if it fits under the Native gas cap; larger records are judged in chunks.
+- Who talks to whom is visible on chain; only content is sealed.
+- A franked message gives up deniability for the length of its epoch. Short epochs are a setting, not a promise.
+- Forwarded messages are not traced to their author in v0.
 
-## Day-one kill checks
+## Day-one checks
 
-| # | Check | Kills the idea if |
+| # | Check | Status |
 |---|---|---|
-| 1 | One judge call (ML-KEM-1024 re-encapsulation, X25519, AES-GCM, SHA-256 over about 4 KB) under 1,500,000 Native gas | ML-KEM alone does not fit, even split across calls |
-| 2 | A failing Native call reverts the EVM transaction | Documented as yes; confirm with one testnet call |
-| 3 | Store-code and allowlist proposals pass | They do not pass before submission |
+| 1 | Protocol rules hold for every honest and dishonest case | Done: 14 of 14 tests pass |
+| 2 | One `pqcVerify` per reported message fits a normal transaction | About 84,000 gas by QoreChain's published formula; measure on testnet |
+| 3 | `pqcKeyStatus` returns a registered ML-DSA-87 key with proof of possession for the demo accounts | Register the accounts on testnet |
