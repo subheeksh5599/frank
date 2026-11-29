@@ -167,16 +167,16 @@ refusal drill: forgery with the published seed     ReportedAfterExpiry(10966696)
 
 ## What Frank is NOT
 
-- **Not a new mechanism.** Message franking has existed since 2016, and the research behind it is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work). What Frank adds is the post-quantum construction, a contract as the verifier, and deniability enforced by the chain's block height.
+- **Not a new mechanism.** Message franking has existed since 2016, and the research behind it is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work). What Frank adds is a working post-quantum system, a contract as the verifier, and deniability enforced by the chain's block height.
 - **Not a messenger.** Frank is the reporting layer for sealed messages. The web app is a minimal client to show it working.
 - **Not metadata-private.** Messages travel through `FrankMailbox` sealed to their recipient, so the chain shows who wrote to whom and when, never what.
-- **Not deniable during the window.** While an epoch is open, a message convinces anyone the recipient shows it to, not only a moderator. After expiry the contract refuses reports, and once the sender publishes the seed the old signature proves nothing. A public report stays on chain for good, which is why sealed is the default. Details: [SECURITY.md](SECURITY.md#deniability-plainly).
+- **Not deniable during the window.** While an epoch is open, a message convinces anyone the recipient shows it to, not only a moderator. After expiry the contract refuses reports, and once the seed is published the old signature proves nothing. A public report stays on chain for good, which is why sealed is the default. Details: [SECURITY.md](SECURITY.md#deniability-plainly).
 
 ## The problem I set out to solve
 
-Encryption that nobody else can read is also encryption nobody else can check. Recipients of abuse, fraud or broken promises in sealed messages have nothing but screenshots. Franking fixes this, but where it is deployed a company's server is the only verifier, and every deployed or published variant rests on cryptography a quantum computer breaks. Making franked messages permanently provable also creates the opposite harm: any leaked message becomes evidence forever. The earlier fix for that, designated-verifier signatures, is classical too.
+Encryption that nobody else can read is also encryption nobody else can check. Recipients of abuse, fraud or broken promises in sealed messages have nothing but screenshots. Franking fixes this, but where it is deployed a company's server is the only verifier, and every deployed variant rests on cryptography a quantum computer breaks. Making franked messages permanently provable creates the opposite harm: any leaked message becomes evidence forever. The earlier fix for that, designated-verifier signatures, is classical too.
 
-## What I'm building
+## What I built
 
 | Piece | Language | Job |
 |---|---|---|
