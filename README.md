@@ -19,7 +19,7 @@
 
 </div>
 
-**Status: live on the QoreChain testnet.** Both contracts are deployed and match this repository's build. The console registers real accounts and files real reports, and every refusal shown is the deployed contract's own. Every row below says what exists today.
+**Status: live on the QoreChain testnet.** All three contracts are deployed and match this repository's build. The console registers real accounts and files real reports, and every refusal shown is the deployed contract's own. Every row below says what exists today.
 
 Frank lets the recipient of an end-to-end encrypted message prove to a contract exactly what it said and who sent it. Their key stays secret, their other messages stay sealed, the sender cannot deny it and the recipient cannot invent it. Messages are sealed with QoreSeal (ML-KEM-1024 + X25519). Every message is signed with a short-lived ML-DSA-87 key bound to the sender's registered key, and the contract checks reports with `pqcVerify`. When the window closes, the sender publishes the short-lived key's seed, so an old leaked message proves nothing anymore.
 
@@ -31,7 +31,7 @@ ONE ENVELOPE = ONE MESSAGE      a sender who commits to one text and seals anoth
 
 ## Live status
 
-Chain figures read at `qorechain-diana` height 10,966,701 (29 Nov 2026).
+Chain figures from the live run at `qorechain-diana` height 10,966,701 and the benchmark run at 10,967,802 (29 Nov 2026).
 
 | Surface | Status | The evidence |
 |---|---|---|
@@ -39,9 +39,11 @@ Chain figures read at `qorechain-diana` height 10,966,701 (29 Nov 2026).
 | `FrankReports` | Live at `0xcd4f511abacb9967d4fe6720fd1a3df8339d1f7e` | [deploy tx](https://dashboard.qorechain.io/explorer/tx/0xcd478eb5f5a1ed06e4998edd2850ab9f2dc81e68738fee65208dffe41d47a064), bytecode matches the source |
 | `FrankMailbox` | Live at `0xc383754317bc6ccade6bbd17508a5f31689ba700`: delivers each message sealed to its recipient | [deploy tx](https://dashboard.qorechain.io/explorer/tx/0x1f89416a37efbcc0c8988ae2eb489624b626cfca9b0ea8f281cac7476670eeb9), bytecode matches the source |
 | Contract tests | 42 of 42 pass, one fuzz test at 256 runs | `cd contracts && forge test` |
+| Benchmarks | Sizes, browser timings, and gas for reports of 1 to 8 messages measured against the live contracts | [docs/BENCHMARKS.md](docs/BENCHMARKS.md), `chain/bench.json` |
+| Threat model | Each guarantee mapped to its contract check and test; deniability limits stated | [SECURITY.md](SECURITY.md) |
 | Live end-to-end run, real ML-DSA-87 signatures | 3 messages delivered on chain, 2 reports mined, 10 attacks refused by the contract | [docs/EVIDENCE.md](docs/EVIDENCE.md#live-run-on-the-testnet), `chain/evidence.json` |
 | Live site | [frank-indol-one.vercel.app](https://frank-indol-one.vercel.app), console at [`/dashboard`](https://frank-indol-one.vercel.app/dashboard) | Vercel; the drip runs as a serverless route |
-| Web console | Done: keys, compose, inbox, report, moderation, all against the live chain | `web/`, `npm run build && npm start` |
+| Web console | Done: keys, compose, inbox, report, moderation, all against the live chain; seeds published automatically when an epoch closes; key backup and restore | `web/`, `npm run build && npm start` |
 | Gas drip backend | Done: `/api/drip` funds new console accounts from a server-held key | `web/src/app/api/drip/route.ts` |
 | Reference implementation and browser build | 14 and 12 tests pass | `experiments/`, `web/tests/` |
 | Landing page | Done | `web/`, route `/` |
