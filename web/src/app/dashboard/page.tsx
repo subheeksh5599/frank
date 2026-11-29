@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/console/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
 import { Badge } from "@/components/console/ui/badge";
@@ -22,7 +22,24 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
+/** The console's gas drip: what is left, and how many three-person setups that covers (about 9 QOR each). */
+function useDrip() {
+  const [d, setD] = useState<{ qor: number; setups: number } | "off" | null>(null);
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/drip", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j: { uqor?: string }) => setD(j.uqor ? { qor: Number(BigInt(j.uqor) / 10_000n) / 100, setups: Number(BigInt(j.uqor) / 9_000_000n) } : "off"))
+        .catch(() => setD("off"));
+    load();
+    const t = window.setInterval(load, 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return d;
+}
+
 export default function OverviewPage() {
+  const drip = useDrip();
   const s = useConsole();
   const height = s.chain.height;
   const openEpochs = useMemo(() => s.epochs.filter((e) => height !== null && e.expiresAt >= height && !e.published).length, [s.epochs, height]);
