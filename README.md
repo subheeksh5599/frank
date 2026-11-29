@@ -9,6 +9,7 @@
 ![Tests](https://img.shields.io/badge/tests-68%20passing-2ecc71)
 ![Stack](https://img.shields.io/badge/QoreSeal%20hybrid%20%C2%B7%20ML--DSA--87%20%C2%B7%20Solidity-14151a)
 
+[![Live](https://img.shields.io/badge/try%20it-frank--indol--one.vercel.app-000000)](https://frank-indol-one.vercel.app/dashboard)
 [![Protocol](https://img.shields.io/badge/read-the%20protocol-2563eb)](docs/PROTOCOL.md)
 [![Pitch](https://img.shields.io/badge/read-the%20pitch-2563eb)](docs/PITCH.md)
 [![Evidence](https://img.shields.io/badge/check-the%20evidence-2563eb)](docs/EVIDENCE.md)
@@ -37,6 +38,7 @@ Chain figures read at `qorechain-diana` height 10,966,701 (29 Nov 2026).
 | `FrankMailbox` | Live at `0xc383754317bc6ccade6bbd17508a5f31689ba700`: delivers each message sealed to its recipient | [deploy tx](https://dashboard.qorechain.io/explorer/tx/0x1f89416a37efbcc0c8988ae2eb489624b626cfca9b0ea8f281cac7476670eeb9), bytecode matches the source |
 | Contract tests | 42 of 42 pass, one fuzz test at 256 runs | `cd contracts && forge test` |
 | Live end-to-end run, real ML-DSA-87 signatures | 3 messages delivered on chain, 2 reports mined, 10 attacks refused by the contract | [docs/EVIDENCE.md](docs/EVIDENCE.md#live-run-on-the-testnet), `chain/evidence.json` |
+| Live site | [frank-indol-one.vercel.app](https://frank-indol-one.vercel.app), console at [`/dashboard`](https://frank-indol-one.vercel.app/dashboard) | Vercel; the drip runs as a serverless route |
 | Web console | Done: keys, compose, inbox, report, moderation, all against the live chain | `web/`, `npm run build && npm start` |
 | Gas drip backend | Done: `/api/drip` funds new console accounts from a server-held key | `web/src/app/api/drip/route.ts` |
 | Reference implementation and browser build | 14 and 12 tests pass | `experiments/`, `web/tests/` |
