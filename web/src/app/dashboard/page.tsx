@@ -142,6 +142,13 @@ export default function OverviewPage() {
             {s.chain.error && <div className="text-xs text-destructive">{s.chain.error}</div>}
             <Row k="FrankEpochs" v={`${DEPLOYMENT.FrankEpochs.address.slice(0, 10)}…${DEPLOYMENT.FrankEpochs.address.slice(-6)}`} />
             <Row k="FrankReports" v={`${DEPLOYMENT.FrankReports.address.slice(0, 10)}…${DEPLOYMENT.FrankReports.address.slice(-6)}`} />
+            <Row k="FrankMailbox" v={`${DEPLOYMENT.FrankMailbox.address.slice(0, 10)}…${DEPLOYMENT.FrankMailbox.address.slice(-6)}`} />
+            <Row k="Gas drip" v={drip === null ? "—" : drip === "off" ? "not configured" : `${drip.qor.toLocaleString()} QOR · about ${drip.setups} setup${drip.setups === 1 ? "" : "s"}`} />
+            {drip !== null && drip !== "off" && drip.setups < 1 && (
+              <div className="text-xs text-destructive">
+                The drip is empty. Claim test QOR at <a className="underline" href="https://dashboard.qorechain.io/faucet" rel="noreferrer" target="_blank">dashboard.qorechain.io/faucet</a> for each account (shown on Keys), then press Get ready.
+              </div>
+            )}
             <div className="mt-2 text-xs text-muted-foreground">
               FrankReports refuses any report filed after its epoch&apos;s last block. Both contracts call QoreChain&apos;s <code>pqcVerify</code> and <code>pqcKeyStatus</code> precompiles.
             </div>
