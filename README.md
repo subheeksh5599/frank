@@ -162,6 +162,7 @@ flowchart TB
     direction LR
     E[FrankEpochs.sol<br/>epoch keys, expiry, published seeds]
     R[FrankReports.sol<br/>commitment, signature, order, window]
+    X[FrankMailbox.sol<br/>sealed deliveries, X25519 keys]
     P[pqcVerify / pqcKeyStatus<br/>precompiles]
     K[KEM key registry<br/>recipient and moderator keys]
   end
@@ -171,6 +172,7 @@ flowchart TB
   W --> E
   W --> R
   W --> K
+  W --> X
   E --> P
   R --> P
   R --> E
@@ -195,16 +197,16 @@ sequenceDiagram
   end
 ```
 
-Only commitments, signatures and envelope hashes cross from the browser to the chain. Plaintext crosses only in a public report the recipient chooses to make.
+Messages reach the chain only as ciphertext, each sealed to its recipient on `FrankMailbox`. Reports carry commitments, signatures and envelope hashes. Plaintext reaches the chain only in a public report the recipient chooses to make.
 
 ## A report, step by step
 
 1. **Epoch.** The sender registers a short-lived ML-DSA-87 key, bound by a signature from their registered long-term key and an expiry height.
-2. **Send.** Each message goes out as a QoreSeal hybrid envelope carrying a random franking key. Outside it sit a commitment and the epoch key's signature over the commitment, the envelope hash, the recipient and the previous message's hash.
+2. **Send.** Each message goes out as a QoreSeal hybrid envelope carrying a random franking key. Outside it sit a commitment and the epoch key's signature over the commitment, the envelope hash, the recipient and the previous message's hash. The whole post is sealed again to the recipient and delivered through `FrankMailbox`.
 3. **Open.** The recipient's browser recomputes the commitment and refuses to show a message that does not match.
 4. **Report.** The recipient submits one message or a consecutive run. A public report includes the texts; a sealed report seals them to the moderator.
 5. **Check.** The contract checks the window, the commitment (public reports), the order and each signature, then records the report with its block.
-6. **Close.** After expiry the sender publishes the epoch seed. Old messages become forgeable by anyone, and the contract accepts no more reports for that epoch.
+6. **Close.** After expiry the sender's console publishes the epoch seed. Old messages become forgeable by anyone, and the contract accepts no more reports for that epoch.
 
 Exact byte formats: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
