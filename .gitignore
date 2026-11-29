@@ -6,3 +6,8 @@ node_modules/
 target/
 vec.json
 .DS_Store
+.next/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+web/next-env.d.ts

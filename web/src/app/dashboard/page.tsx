@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/console/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
 import { toast } from "@/components/console/ui/toast";
-import { blocksToTime } from "@/components/console/bits";
+import { TxLink, blocksToTime } from "@/components/console/bits";
+import { DEPLOYMENT } from "@/lib/lue/deployment";
 import { useConsole } from "@/lib/console/store";
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -30,7 +31,7 @@ export default function OverviewPage() {
   const quickStart = async () => {
     try {
       await s.quickStart();
-      toast.add({ title: "Ready", description: "Alice, Bob and a moderator have keys, and Alice has an open epoch.", type: "success" });
+      toast.add({ title: "Ready", description: "Alice, Bob and the moderator have their ML-DSA-87 and ML-KEM-1024 keys on chain, and Alice has an epoch registered on LueEpochs.", type: "success" });
     } catch (error) {
       toast.add({ title: "Refused", description: error instanceof Error ? error.message : String(error), type: "error" });
     }
@@ -39,7 +40,9 @@ export default function OverviewPage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void quickStart()}>Set up Alice, Bob and a moderator</Button>
+        <Button disabled={Object.keys(s.busy).length > 0} onClick={() => void quickStart()}>
+          {Object.keys(s.busy).length > 0 ? `Working: ${Object.entries(s.busy).map(([n, w]) => `${n} ${w}`).join(", ")}…` : "Set up Alice, Bob and a moderator"}
+        </Button>
         <Button render={<a href="/dashboard/compose" />} nativeButton={false} variant="outline">
           Seal a message
         </Button>
@@ -59,9 +62,9 @@ export default function OverviewPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Testnet block" sub={s.chain.blockSeconds ? `about ${s.chain.blockSeconds.toFixed(1)} s per block` : "measuring block time…"} value={height === null ? "—" : height.toLocaleString()} />
-        <Stat label="Identities in this browser" value={String(s.identities.length)} sub="ML-DSA-87 + ML-KEM-1024 + X25519" />
+        <Stat label="Accounts in this browser" value={String(s.identities.length)} sub={`${Object.values(s.accountViews).filter((v) => v.pqc === "this key").length} with a registered PQC key`} />
         <Stat label="Open epochs" value={String(openEpochs)} sub={`${s.epochs.filter((e) => e.published).length} seeds published`} />
-        <Stat label="Reports" value={`${verified} / ${s.reports.length}`} sub="verified / filed" />
+        <Stat label="Reports on chain" value={s.chainReports === null ? "—" : String(s.chainReports.length)} sub={`${verified} recorded, ${s.reports.length - verified} refused from this browser`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -89,7 +92,14 @@ export default function OverviewPage() {
                         <TableCell>
                           <Badge variant={entry.ok ? "secondary" : "destructive"}>{entry.kind}</Badge>
                         </TableCell>
-                        <TableCell className="whitespace-normal text-sm">{entry.text}</TableCell>
+                        <TableCell className="whitespace-normal text-sm">
+                          {entry.text}
+                          {entry.tx && (
+                            <div>
+                              <TxLink hash={entry.tx} />
+                            </div>
+                          )}
+                        </TableCell>
                         <TableCell className="num text-right text-xs text-muted-foreground">{new Date(entry.at).toLocaleTimeString()}</TableCell>
                       </TableRow>
                     ))}
@@ -103,7 +113,7 @@ export default function OverviewPage() {
         <Card className="h-fit">
           <CardHeader>
             <CardTitle>Chain</CardTitle>
-            <CardDescription>Read live from the QoreChain testnet REST API every 6 s.</CardDescription>
+            <CardDescription>Read live from the QoreChain testnet every 6 s.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
             <Row k="Chain id" v={s.chain.chainId ?? "—"} />
@@ -113,12 +123,62 @@ export default function OverviewPage() {
             <Row k="Default PQ signature" v={s.chain.pqc?.algo ?? "—"} />
             <Row k="600-block epoch lasts" v={s.chain.blockSeconds === null ? "measuring" : blocksToTime(600, s.chain.blockSeconds)} />
             {s.chain.error && <div className="text-xs text-destructive">{s.chain.error}</div>}
+            <Row k="LueEpochs" v={`${DEPLOYMENT.LueEpochs.address.slice(0, 10)}…${DEPLOYMENT.LueEpochs.address.slice(-6)}`} />
+            <Row k="LueReports" v={`${DEPLOYMENT.LueReports.address.slice(0, 10)}…${DEPLOYMENT.LueReports.address.slice(-6)}`} />
             <div className="mt-2 text-xs text-muted-foreground">
-              The report window is enforced against this height. The epochs and reports contracts are not deployed yet, so verdicts here are computed in your browser by the same checks they will run.
+              LueReports refuses any report filed after its epoch&apos;s last block. Both contracts call QoreChain&apos;s <code>pqcVerify</code> and <code>pqcKeyStatus</code> precompiles.
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Reports recorded on chain</CardTitle>
+          <CardDescription>Every report LueReports has accepted, from anyone, read from its events.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="max-h-96 overflow-y-auto overscroll-contain">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-14">#</TableHead>
+                  <TableHead>Reporter → sender</TableHead>
+                  <TableHead>Kind</TableHead>
+                  <TableHead>Text</TableHead>
+                  <TableHead className="text-right">Block</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(s.chainReports ?? []).map((r) => {
+                  const who = (a: string) => s.nameOf(a) ?? `${a.slice(0, 6)}…${a.slice(-4)}`;
+                  return (
+                    <TableRow key={r.tx}>
+                      <TableCell className="num">{r.id}</TableCell>
+                      <TableCell>
+                        {who(r.reporter)} → {who(r.sender)}
+                      </TableCell>
+                      <TableCell>{r.kind === "sealed" ? `sealed to ${who(r.moderator ?? "")}` : "public"}</TableCell>
+                      <TableCell className="max-w-80 whitespace-normal text-xs">{r.kind === "public" ? r.texts.map((t) => `“${t}”`).join(" ") : <span className="text-muted-foreground">sealed</span>}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="num text-xs">{r.block.toLocaleString()}</div>
+                        <TxLink hash={r.tx} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {s.chainReports !== null && s.chainReports.length === 0 && (
+                  <TableRow>
+                    <TableCell className="text-muted-foreground" colSpan={5}>
+                      No reports on chain yet.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

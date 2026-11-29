@@ -6,9 +6,29 @@ import { Input } from "@/components/console/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
 import { Badge } from "@/components/console/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
-import { FieldLabel, Pick, attempt, blocksToTime } from "@/components/console/bits";
-import { identity, useConsole } from "@/lib/console/store";
+import { FieldLabel, Pick, TxLink, attemptAsync, blocksToTime, qor } from "@/components/console/bits";
+import { useConsole } from "@/lib/console/store";
 import { short } from "@/lib/lue/protocol";
+
+function AccountState({ name }: { name: string }) {
+  const s = useConsole();
+  const v = s.accountViews[name];
+  const working = s.busy[name];
+  if (working) return <span className="text-xs text-muted-foreground">{working}…</span>;
+  if (!v) return <span className="text-xs text-muted-foreground">reading the chain…</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      <Badge variant={v.uqor > 0n ? "secondary" : "outline"}>{qor(v.uqor)}</Badge>
+      <Badge variant={v.pqc === "this key" ? "secondary" : v.pqc === "none" ? "outline" : "destructive"}>
+        {v.pqc === "this key" ? "PQC key registered" : v.pqc === "none" ? "no PQC key" : "other PQC key"}
+      </Badge>
+      <Badge variant={v.kem === "this key" ? "secondary" : v.kem === "none" ? "outline" : "destructive"}>
+        {v.kem === "this key" ? "KEM key published" : v.kem === "none" ? "no KEM key" : "other KEM key"}
+      </Badge>
+      <Badge variant={v.window.live ? "secondary" : "outline"}>{v.window.live ? `window · ${v.window.remainingTxs} txs` : "no EVM window"}</Badge>
+    </div>
+  );
+}
 
 export default function KeysPage() {
   const s = useConsole();
@@ -17,6 +37,10 @@ export default function KeysPage() {
   const [blocks, setBlocks] = useState("600");
   const height = s.chain.height;
   const who = owner || s.identities[0]?.name || "";
+  const ready = (n: string) => {
+    const v = s.accountViews[n];
+    return Boolean(v && v.pqc === "this key" && v.kem === "this key" && v.window.live && v.window.remainingTxs > 0n);
+  };
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4">
@@ -24,21 +48,22 @@ export default function KeysPage() {
         <Card>
           <CardHeader>
             <CardTitle>New identity</CardTitle>
-            <CardDescription>Keys are generated in this browser and never leave it.</CardDescription>
+            <CardDescription>Makes a QoreChain testnet account in this browser: a secp256k1 key for the address and an ML-DSA-87 key the chain will hold in its PQC registry.</CardDescription>
           </CardHeader>
           <CardContent>
             <form
               className="flex gap-2"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                attempt(
+                const made = await attemptAsync(
                   () => s.addIdentity(name),
-                  () => ({ title: "Identity made", description: name.trim().toLowerCase() }),
-                ) !== undefined && setName("");
+                  () => ({ title: "Account made", description: name.trim().toLowerCase() }),
+                );
+                if (made !== undefined) setName("");
               }}
             >
               <Input aria-label="Identity name" onChange={(e) => setName(e.target.value)} placeholder="carol" value={name} />
-              <Button type="submit">Make keys</Button>
+              <Button type="submit">Make account</Button>
             </form>
           </CardContent>
         </Card>
@@ -46,7 +71,9 @@ export default function KeysPage() {
         <Card>
           <CardHeader>
             <CardTitle>Register an epoch key</CardTitle>
-            <CardDescription>The long-term key signs a binding to a fresh key that expires at a block height.</CardDescription>
+            <CardDescription>
+              The account's registered long-term key signs a binding to a fresh key that expires at a block height. LueEpochs checks it with <code>pqcKeyStatus</code> and <code>pqcVerify</code>.
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-[1fr_120px_auto] sm:items-end">
             <div>
@@ -58,18 +85,20 @@ export default function KeysPage() {
               <Input aria-label="Epoch length in blocks" inputMode="numeric" onChange={(e) => setBlocks(e.target.value)} value={blocks} />
             </div>
             <Button
-              disabled={!who || height === null}
+              disabled={!who || height === null || Boolean(s.busy[who]) || !ready(who)}
               onClick={() =>
-                attempt(
+                void attemptAsync(
                   () => s.registerEpoch(who, Number(blocks)),
-                  (e) => ({ title: `Epoch ${e.epochId} open`, description: `Reports accepted until block ${e.expiresAt.toLocaleString()}` }),
+                  (e) => ({ title: `Epoch ${e.epochId} registered on chain`, description: `Reports accepted until block ${e.expiresAt.toLocaleString()}` }),
                 )
               }
             >
               Register
             </Button>
             <div className="text-xs text-muted-foreground sm:col-span-3">
-              {Number(blocks) > 0 && s.chain.blockSeconds !== null ? `${Number(blocks).toLocaleString()} blocks is about ${blocksToTime(Number(blocks), s.chain.blockSeconds)} at the current block rate.` : null} Use a short one (say 20 blocks) to try the expiry and seed drill.
+              {who && !ready(who) ? `${who} needs to be ready first (Get ready, below). ` : null}
+              {Number(blocks) > 0 && s.chain.blockSeconds !== null ? `${Number(blocks).toLocaleString()} blocks is about ${blocksToTime(Number(blocks), s.chain.blockSeconds)} at the current block rate.` : null} Use a short
+              one (say 20 blocks) to try the expiry and seed drill.
             </div>
           </CardContent>
         </Card>
@@ -77,40 +106,59 @@ export default function KeysPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Identities</CardTitle>
-          <CardDescription>Public parts only. Fingerprints are the first and last bytes of each key.</CardDescription>
+          <CardTitle>Accounts</CardTitle>
+          <CardDescription>
+            On this testnet every Native transaction is signed with secp256k1 and ML-DSA-87, and EVM transactions need a window opened that way. “Get ready” funds the account from the Lue drip, registers its ML-DSA-87 key, publishes its
+            ML-KEM-1024 key in the chain&apos;s KEM registry so others can seal to it, and opens a window.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Id (SHA-256 of name)</TableHead>
-                <TableHead>ML-DSA-87 public key</TableHead>
+                <TableHead>Account</TableHead>
+                <TableHead>On chain</TableHead>
+                <TableHead>ML-DSA-87 key</TableHead>
                 <TableHead>ML-KEM-1024 key</TableHead>
-                <TableHead>X25519 key</TableHead>
+                <TableHead className="text-right" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {s.identities.map((stored) => {
-                const id = identity(stored);
+                const id = s.identity(stored.name);
                 return (
                   <TableRow key={stored.name}>
                     <TableCell className="font-medium">{stored.name}</TableCell>
-                    <TableCell className="num text-xs">{short(id.id)}</TableCell>
                     <TableCell className="num text-xs">
-                      {short(id.signPub)} <span className="text-muted-foreground">· {id.signPub.length.toLocaleString()} B</span>
+                      <div title={stored.evm}>{short(stored.evm.slice(2))}</div>
+                      <div className="text-muted-foreground" title={stored.cosmos}>
+                        {stored.cosmos.slice(0, 10)}…{stored.cosmos.slice(-6)}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <AccountState name={stored.name} />
                     </TableCell>
                     <TableCell className="num text-xs">
-                      {short(id.seal.mlkemPublicKey)} <span className="text-muted-foreground">· {id.seal.mlkemPublicKey.length.toLocaleString()} B</span>
+                      {id ? short(id.signPub) : "…"} <span className="text-muted-foreground">· 2,592 B</span>
                     </TableCell>
-                    <TableCell className="num text-xs">{short(id.seal.x25519PublicKey)}</TableCell>
+                    <TableCell className="num text-xs">{id ? short(id.seal.mlkemPublicKey) : "…"}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        disabled={Boolean(s.busy[stored.name]) || ready(stored.name)}
+                        onClick={() => void attemptAsync(() => s.prepare(stored.name), () => ({ title: `${stored.name} is ready`, description: "Keys registered, EVM window open." }))}
+                        size="sm"
+                        variant="outline"
+                      >
+                        {ready(stored.name) ? "Ready" : "Get ready"}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 );
               })}
               {s.identities.length === 0 && (
                 <TableRow>
-                  <TableCell className="text-muted-foreground" colSpan={5}>
+                  <TableCell className="text-muted-foreground" colSpan={6}>
                     No identities yet.
                   </TableCell>
                 </TableRow>
@@ -123,7 +171,7 @@ export default function KeysPage() {
       <Card>
         <CardHeader>
           <CardTitle>Epochs</CardTitle>
-          <CardDescription>An epoch's seed can only be published after it closes. Once published, anyone could sign in that epoch.</CardDescription>
+          <CardDescription>Registered on LueEpochs. A seed can only be published after the epoch closes; once published, anyone could sign in that epoch.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -131,7 +179,7 @@ export default function KeysPage() {
               <TableRow>
                 <TableHead>Owner</TableHead>
                 <TableHead>Epoch</TableHead>
-                <TableHead>Registered at</TableHead>
+                <TableHead>Registered</TableHead>
                 <TableHead>Closes at</TableHead>
                 <TableHead>State</TableHead>
                 <TableHead className="text-right">Seed</TableHead>
@@ -145,7 +193,10 @@ export default function KeysPage() {
                   <TableRow key={`${e.owner}-${e.epochId}`}>
                     <TableCell>{e.owner}</TableCell>
                     <TableCell className="num">{e.epochId}</TableCell>
-                    <TableCell className="num">{e.registeredAt.toLocaleString()}</TableCell>
+                    <TableCell className="num text-xs">
+                      <div>block {e.registeredAt.toLocaleString()}</div>
+                      <TxLink hash={e.tx} />
+                    </TableCell>
                     <TableCell className="num">{e.expiresAt.toLocaleString()}</TableCell>
                     <TableCell>
                       {e.published ? (
@@ -160,11 +211,11 @@ export default function KeysPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       {e.published ? (
-                        <span className="num text-xs text-muted-foreground">{short(e.seed)}</span>
+                        e.seedTx ? <TxLink hash={e.seedTx} label={short(e.seed)} /> : <span className="num text-xs text-muted-foreground">{short(e.seed)}</span>
                       ) : (
                         <Button
-                          disabled={!closed}
-                          onClick={() => attempt(() => s.publishSeed(e.owner, e.epochId), () => ({ title: "Seed published", description: `${e.owner}, epoch ${e.epochId}` }))}
+                          disabled={!closed || Boolean(s.busy[e.owner])}
+                          onClick={() => void attemptAsync(() => s.publishSeed(e.owner, e.epochId), () => ({ title: "Seed published on chain", description: `${e.owner}, epoch ${e.epochId}` }))}
                           size="sm"
                           variant="outline"
                         >

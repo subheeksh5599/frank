@@ -8,7 +8,7 @@ import { Input } from "@/components/console/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
 import { Badge } from "@/components/console/ui/badge";
-import { FieldLabel, NeedsSetup, Pick, attempt } from "@/components/console/bits";
+import { FieldLabel, NeedsSetup, Pick, attemptAsync } from "@/components/console/bits";
 import { useConsole } from "@/lib/console/store";
 import { fromHex, short } from "@/lib/lue/protocol";
 
@@ -18,6 +18,7 @@ export default function ComposePage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const [dishonest, setDishonest] = useState(false);
   const [sealedText, setSealedText] = useState("Something else entirely.");
   const sender = from || names[0] || "";
@@ -56,23 +57,29 @@ export default function ComposePage() {
             </label>
             {dishonest && <Input aria-label="Text actually sealed" onChange={(e) => setSealedText(e.target.value)} value={sealedText} />}
             <Button
-              disabled={!sender || !recipient || !text.trim()}
-              onClick={() =>
-                attempt(
+              disabled={!sender || !recipient || !text.trim() || sending}
+              onClick={async () => {
+                setSending(true);
+                const m = await attemptAsync(
                   () => s.send({ from: sender, to: recipient, text, ...(dishonest ? { dishonestText: sealedText } : {}) }),
-                  (m) => ({ title: "Sealed and signed", description: `${m.from} → ${m.to}, ${fromHex(m.post.envelope).length.toLocaleString()} byte envelope` }),
-                ) && setText("")
-              }
+                  (m) => ({ title: "Sealed and signed", description: `${m.from} → ${m.to}, ${fromHex(m.post.envelope).length.toLocaleString()} byte envelope, sealed to ${m.to}'s registered ML-KEM-1024 key` }),
+                );
+                setSending(false);
+                if (m) setText("");
+              }}
             >
-              Send
+              {sending ? "Checking the KEM registry…" : "Send"}
             </Button>
+            <div className="text-xs text-muted-foreground">
+              Before sealing, the browser reads {recipient || "the recipient"}&apos;s ML-KEM-1024 key from the chain&apos;s KEM registry and refuses if it is not the key being sealed to.
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle>Sent by {sender || "…"}</CardTitle>
-            <CardDescription>What the chain would see: ciphertext, a commitment and a signature. Never the text.</CardDescription>
+            <CardDescription>What travels to the recipient: ciphertext, a commitment and a signature. Only a report puts any of it on chain.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="max-h-[32rem] overflow-y-auto overscroll-contain">

@@ -20,6 +20,9 @@ const TAG_COMMIT = enc.encode('lue-frank-v1/commit');
 const TAG_SIGN = enc.encode('lue-frank-v1/sign');
 const TAG_BIND = enc.encode('lue-frank-v1/epoch');
 export const GENESIS = new Uint8Array(32);
+// The deployed LueEpochs contract the binding is made for (chain/deployments.json).
+export const EVM_CHAIN_ID = 9800;
+export const EPOCHS_CONTRACT = Buffer.from('7646879512c45d24bb4a9d3feea21204b6e1c38b', 'hex');
 
 export const cat = (...xs) => {
   const out = new Uint8Array(xs.reduce((n, x) => n + x.length, 0));
@@ -36,15 +39,22 @@ export class Refused extends Error {}
 const refuse = (why) => { throw new Refused(why); };
 
 // --- identities -----------------------------------------------------------
+// On chain an identity is its account: the 20-byte address left-padded to 32 bytes.
+// Here the address is the tail of SHA-256(name), so the tests need no chain.
 export function newIdentity(name) {
-  return { name, id: sha256(enc.encode(name)), sign: ml_dsa87.keygen(), seal: qs.generateSealKeys() };
+  const id = cat(new Uint8Array(12), sha256(enc.encode(name)).slice(12));
+  return { name, id, sign: ml_dsa87.keygen(), seal: qs.generateSealKeys() };
 }
+
+/** Exactly LueEpochs.bindingMessage: tag, EVM chain id, contract, owner, epoch id, expiry, key. */
+export const bindingMessage = (ownerId, epochId, expiresAt, publicKey) =>
+  cat(TAG_BIND, u64(EVM_CHAIN_ID), EPOCHS_CONTRACT, ownerId, u32(epochId), u64(expiresAt), publicKey);
 
 // The long-term key binds a short-lived signing key to [epochId, expiresAt].
 export function newEpoch(owner, epochId, expiresAt) {
   const seed = randomBytes(32);
   const key = ml_dsa87.keygen(seed);
-  const msg = cat(TAG_BIND, owner.id, u32(epochId), u64(expiresAt), key.publicKey);
+  const msg = bindingMessage(owner.id, epochId, expiresAt, key.publicKey);
   return { epochId, expiresAt, seed, key, binding: ml_dsa87.sign(msg, owner.sign.secretKey) };
 }
 
@@ -81,7 +91,7 @@ export function open(post, recipient, epochOf, ownerPub) {
 
 function checkSignature(post, epoch, ownerPub) {
   if (!epoch) refuse('no epoch key published for this epoch');
-  const bind = cat(TAG_BIND, post.senderId, u32(epoch.epochId), u64(epoch.expiresAt), epoch.publicKey);
+  const bind = bindingMessage(post.senderId, epoch.epochId, epoch.expiresAt, epoch.publicKey);
   if (!ml_dsa87.verify(epoch.binding, bind, ownerPub)) refuse('epoch key is not bound to the sender');
   const bytes = signBytes(post.C, sha256(post.envelope), post.recipientId, post.prevHash, post.epochId);
   if (!ml_dsa87.verify(post.sig, bytes, epoch.publicKey)) refuse('sender signature does not verify');

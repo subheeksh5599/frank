@@ -1,19 +1,33 @@
 "use client";
 
-// Console state. Everything cryptographic is computed by src/lib/lue/protocol.ts in
-// this browser; keys and messages live in localStorage on this device only. The
-// block height is read live from the QoreChain testnet and is what decides whether
-// a report lands inside its epoch's window.
+// Console state. Keys live in this browser (localStorage, testnet only) and every
+// identity is a real QoreChain testnet account: its ML-DSA-87 key is registered in
+// the chain's PQC registry, epochs are registered with the LueEpochs contract, and
+// reports are filed with LueReports. Sealing, franking and opening run here, in
+// src/lib/lue/protocol.ts; the chain decides every report.
 import { create } from "zustand";
+import { generatePqcRecoveryCode } from "@qorechain/sdk";
 import * as L from "@/lib/lue/protocol";
+import * as C from "@/lib/console/chain";
+import { DEPLOYMENT } from "@/lib/lue/deployment";
 
-export const REST = "https://api-testnet.qore.host";
-const STORAGE_KEY = "lue-console-v1";
+export const REST = DEPLOYMENT.rest;
+const STORAGE_KEY = "lue-console-v2";
 
 // --- persisted shapes (hex strings) -------------------------------------------
 
-type StoredIdentity = { name: string; signSeed: string; sealSeed: string };
-type StoredEpoch = { owner: string; epochId: number; expiresAt: number; seed: string; binding: string; published: boolean; registeredAt: number };
+type StoredIdentity = { name: string; key: `0x${string}`; recoveryCode: string; sealSeed: string; evm: string; cosmos: string };
+type StoredEpoch = {
+  owner: string;
+  epochId: number;
+  expiresAt: number;
+  seed: string;
+  binding: string;
+  published: boolean;
+  registeredAt: number;
+  tx: string;
+  seedTx?: string;
+};
 type StoredPost = { envelope: string; C: string; sig: string; prevHash: string; epochId: number; senderId: string; recipientId: string };
 export type StoredMessage = { id: string; from: string; to: string; post: StoredPost; sentAt: number; dishonest: boolean };
 
@@ -27,15 +41,23 @@ export type StoredReport = {
   moderator: string | null;
   tamper: Tamper;
   messageIds: string[];
-  /** Exactly what was submitted, so the moderator can re-run the check. */
-  items: { post: StoredPost; kf: string; text: string }[];
-  sealed: string | null;
   block: number;
   ok: boolean;
+  /** The chain's verdict in words. */
   reason: string;
+  /** The contract's own error, e.g. CommitmentMismatch(0), when it refused. */
+  chainError: string | null;
+  tx: string | null;
+  gasUsed: number | null;
   at: number;
 };
-export type LogEntry = { at: number; kind: "keys" | "epoch" | "send" | "open" | "report" | "moderate" | "seed"; ok: boolean; text: string };
+export type LogEntry = {
+  at: number;
+  kind: "keys" | "fund" | "pqc" | "kem" | "window" | "epoch" | "send" | "open" | "report" | "moderate" | "seed";
+  ok: boolean;
+  text: string;
+  tx?: string;
+};
 
 type Persisted = { identities: StoredIdentity[]; epochs: StoredEpoch[]; messages: StoredMessage[]; reports: StoredReport[]; log: LogEntry[] };
 
@@ -47,6 +69,8 @@ export type Chain = {
   pqc: { hybrid: string; primary: boolean; algo: string } | null;
   error: string | null;
 };
+
+export type AccountView = { uqor: bigint; pqc: C.AccountState["pqc"]; kem: C.AccountState["kem"]; window: C.AccountState["window"]; checkedAt: number };
 
 // --- (de)serialisation ------------------------------------------------------------
 
@@ -71,16 +95,18 @@ export const fromStoredPost = (p: StoredPost): L.Post => ({
   recipientId: b(p.recipientId),
 });
 
-const identityCache = new Map<string, L.Identity>();
-export function identity(stored: StoredIdentity): L.Identity {
-  const hit = identityCache.get(stored.name);
-  if (hit && L.toHex(hit.signSeed) === stored.signSeed) return hit;
-  const made = L.newIdentity(stored.name, b(stored.signSeed), b(stored.sealSeed));
-  identityCache.set(stored.name, made);
-  return made;
+const accounts = new Map<string, C.ChainAccount>();
+const identities = new Map<string, L.Identity>();
+
+async function derive(stored: StoredIdentity): Promise<void> {
+  if (identities.has(stored.name) && accounts.get(stored.name)?.key === stored.key) return;
+  const a = await C.deriveAccount(stored.key, stored.recoveryCode);
+  accounts.set(stored.name, a);
+  identities.set(stored.name, L.makeIdentity({ name: stored.name, address: a.evm, signPub: a.acc.pqc.publicKey, signSecret: a.acc.pqc.secretKey, sealSeed: b(stored.sealSeed) }));
 }
 
 const uid = () => L.toHex(L.random(6));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function load(): Persisted {
   const empty: Persisted = { identities: [], epochs: [], messages: [], reports: [], log: [] };
@@ -93,36 +119,92 @@ function load(): Persisted {
   }
 }
 
+/** The contract's refusals, in the words the console shows. */
+export function explainRefusal(e: C.ChainRefusal): string {
+  const n = (i: unknown) => Number(i) + 1;
+  switch (e.errorName) {
+    case "CommitmentMismatch":
+      return `message ${n(e.args[0])}: text does not match the sender's commitment`;
+    case "SignatureInvalid":
+      return `message ${n(e.args[0])}: sender signature does not verify (pqcVerify returned false)`;
+    case "OutOfOrder":
+      return `message ${n(e.args[0])}: does not follow message ${Number(e.args[0])} in the conversation`;
+    case "NotTheRecipient":
+      return `message ${n(e.args[0])} was not sent to the account filing the report`;
+    case "ReportedAfterExpiry":
+      return `reported after its epoch closed at block ${Number(e.args[0]).toLocaleString()}`;
+    case "WrongEpochKey":
+      return "that key is not the epoch key the sender registered";
+    case "UnknownEpoch":
+      return "the sender never registered that epoch";
+    case "EmptyReport":
+      return "empty report";
+    case "NoPqcKey":
+      return "this account has no ML-DSA-87 key in the chain's PQC registry";
+    case "PossessionNotProven":
+      return "the chain has no proof of possession for this account's key";
+    case "BindingInvalid":
+      return "the binding does not verify against the account's registered key";
+    case "EpochStillOpen":
+      return `the epoch is open until block ${Number(e.args[0]).toLocaleString()}`;
+    default:
+      return e.message;
+  }
+}
+
 // --- the store ------------------------------------------------------------------------
 
 type State = Persisted & {
   hydrated: boolean;
   chain: Chain;
-  hydrate: () => void;
+  accountViews: Record<string, AccountView>;
+  busy: Record<string, string>;
+  chainReports: C.ChainReport[] | null;
+  hydrate: () => Promise<void>;
   refreshChain: () => Promise<void>;
-  addIdentity: (name: string) => void;
+  refreshAccounts: () => Promise<void>;
+  refreshReports: () => Promise<void>;
+  addIdentity: (name: string) => Promise<void>;
   removeAll: () => void;
+  prepare: (name: string) => Promise<void>;
   quickStart: () => Promise<void>;
-  registerEpoch: (owner: string, blocks: number) => StoredEpoch;
-  publishSeed: (owner: string, epochId: number) => void;
-  send: (args: { from: string; to: string; text: string; dishonestText?: string }) => StoredMessage;
+  registerEpoch: (owner: string, blocks: number) => Promise<StoredEpoch>;
+  publishSeed: (owner: string, epochId: number) => Promise<void>;
+  send: (args: { from: string; to: string; text: string; dishonestText?: string }) => Promise<StoredMessage>;
   openMessage: (m: StoredMessage) => { ok: true; text: string; kf: L.Bytes } | { ok: false; reason: string };
-  report: (args: { reporter: string; messageIds: string[]; mode: ReportMode; moderator: string | null; tamper: Tamper; forgedText?: string }) => StoredReport;
-  moderate: (r: StoredReport, moderator: string) => { ok: boolean; reason: string; texts: string[] };
+  report: (args: { reporter: string; messageIds: string[]; mode: ReportMode; moderator: string | null; tamper: Tamper; forgedText?: string }) => Promise<StoredReport>;
+  moderate: (r: C.ChainReport, moderator: string) => Promise<{ ok: boolean; reason: string; texts: string[] }>;
+  account: (name: string) => C.ChainAccount | undefined;
+  identity: (name: string) => L.Identity | undefined;
+  nameOf: (address: string) => string | null;
 };
 
 const save = (s: Persisted) => {
   if (typeof window === "undefined") return;
-  const { identities, epochs, messages, reports, log } = s;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ identities, epochs, messages, reports, log: log.slice(0, 200) }));
+  const { identities: ids, epochs, messages, reports, log } = s;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ identities: ids, epochs, messages, reports, log: log.slice(0, 200) }));
 };
 
 export const useConsole = create<State>((set, get) => {
   const commit = (patch: Partial<Persisted>, entry?: Omit<LogEntry, "at">) => {
+    // Never write before the saved state is loaded, or an early action would overwrite it.
+    if (!get().hydrated) throw new Error("Still loading this browser's keys. Try again in a moment.");
     const next = { ...get(), ...patch };
     if (entry) next.log = [{ ...entry, at: Date.now() }, ...get().log].slice(0, 200);
     set(next);
     save(next);
+  };
+  const note = (entry: Omit<LogEntry, "at">) => commit({}, entry);
+
+  const busy = async <T,>(key: string, label: string, fn: () => Promise<T>): Promise<T> => {
+    if (get().busy[key]) throw new Error(`Still working: ${get().busy[key]}`);
+    set({ busy: { ...get().busy, [key]: label } });
+    try {
+      return await fn();
+    } finally {
+      const { [key]: _, ...rest } = get().busy;
+      set({ busy: rest });
+    }
   };
 
   const requireHeight = (): number => {
@@ -132,18 +214,23 @@ export const useConsole = create<State>((set, get) => {
   };
 
   const findIdentity = (name: string): L.Identity => {
-    const stored = get().identities.find((i) => i.name === name);
-    if (!stored) throw new Error(`No identity named ${name}`);
-    return identity(stored);
+    const id = identities.get(name);
+    if (!id) throw new Error(`No identity named ${name}`);
+    return id;
+  };
+  const findAccount = (name: string): C.ChainAccount => {
+    const a = accounts.get(name);
+    if (!a) throw new Error(`No account for ${name}`);
+    return a;
   };
 
-  /** The epochs contract's view: public key, expiry, binding, and the seed only once published. */
+  /** Local view of an epoch: the public key is re-derived from the owner's seed held here. */
   const epochOf: L.EpochLookup = (senderId, epochId) => {
-    const owner = get().identities.find((i) => identity(i).id && L.eq(identity(i).id, senderId));
+    const owner = get().identities.find((i) => identities.get(i.name) && L.eq(identities.get(i.name)!.id, senderId));
     if (!owner) return undefined;
     const e = get().epochs.find((x) => x.owner === owner.name && x.epochId === epochId);
     if (!e) return undefined;
-    const key = L.newEpoch(identity(owner), e.epochId, e.expiresAt, b(e.seed));
+    const key = L.newEpoch(findIdentity(owner.name), e.epochId, e.expiresAt, b(e.seed));
     return { epochId: e.epochId, expiresAt: e.expiresAt, publicKey: key.publicKey, binding: b(e.binding), seed: e.published ? b(e.seed) : undefined };
   };
 
@@ -154,6 +241,13 @@ export const useConsole = create<State>((set, get) => {
       .sort((x, y) => y.epochId - x.epochId)[0];
   };
 
+  const viewOf = async (name: string): Promise<AccountView> => {
+    const s = await C.accountState(findAccount(name), identities.get(name)?.seal.mlkemPublicKey);
+    const v = { ...s, checkedAt: Date.now() };
+    set({ accountViews: { ...get().accountViews, [name]: v } });
+    return v;
+  };
+
   return {
     identities: [],
     epochs: [],
@@ -162,10 +256,20 @@ export const useConsole = create<State>((set, get) => {
     log: [],
     hydrated: false,
     chain: { height: null, time: null, chainId: null, blockSeconds: null, pqc: null, error: null },
+    accountViews: {},
+    busy: {},
+    chainReports: null,
 
-    hydrate: () => {
+    account: (name) => accounts.get(name),
+    identity: (name) => identities.get(name),
+    nameOf: (address) => get().identities.find((i) => i.evm.toLowerCase() === address.toLowerCase())?.name ?? null,
+
+    hydrate: async () => {
       if (get().hydrated) return;
-      set({ ...load(), hydrated: true });
+      const p = load();
+      await Promise.all(p.identities.map(derive));
+      set({ ...p, hydrated: true });
+      void get().refreshAccounts();
     },
 
     refreshChain: async () => {
@@ -207,60 +311,138 @@ export const useConsole = create<State>((set, get) => {
       }
     },
 
-    addIdentity: (raw) => {
+    refreshAccounts: async () => {
+      await Promise.all(get().identities.map((i) => viewOf(i.name).catch(() => undefined)));
+    },
+
+    refreshReports: async () => {
+      try {
+        set({ chainReports: await C.listReports() });
+      } catch {
+        // keep the last list; the next refresh retries
+      }
+    },
+
+    addIdentity: async (raw) => {
       const name = raw.trim().toLowerCase();
       if (!/^[a-z][a-z0-9-]{1,23}$/.test(name)) throw new Error("Use 2-24 letters, digits or dashes, starting with a letter.");
       if (get().identities.some((i) => i.name === name)) throw new Error(`${name} already exists on this device.`);
-      const made = L.newIdentity(name);
-      identityCache.set(name, made);
+      const key = `0x${h(L.random(32))}` as const;
+      const stored: StoredIdentity = { name, key, recoveryCode: generatePqcRecoveryCode(), sealSeed: h(L.random(32)), evm: "", cosmos: "" };
+      await derive(stored);
+      const a = findAccount(name);
+      stored.evm = a.evm;
+      stored.cosmos = a.cosmos;
       commit(
-        { identities: [...get().identities, { name, signSeed: h(made.signSeed), sealSeed: h(made.seal.seed) }] },
-        { kind: "keys", ok: true, text: `${name}: ML-DSA-87 signing key and ML-KEM-1024 + X25519 sealing keys made in this browser` },
+        { identities: [...get().identities, stored] },
+        { kind: "keys", ok: true, text: `${name}: account ${a.cosmos} made in this browser, with an ML-DSA-87 key and ML-KEM-1024 + X25519 sealing keys` },
       );
+      void viewOf(name).catch(() => undefined);
     },
 
     removeAll: () => {
-      identityCache.clear();
+      accounts.clear();
+      identities.clear();
+      set({ accountViews: {} });
       commit({ identities: [], epochs: [], messages: [], reports: [], log: [] });
     },
+
+    /** Gets an account ready to send Lue transactions: QOR for fees, its key in the PQC registry, an EVM window. */
+    prepare: (name) =>
+      busy(name, "getting the account ready", async () => {
+        const a = findAccount(name);
+        let v = await viewOf(name);
+        if (v.uqor < 1_000_000n) {
+          set({ busy: { ...get().busy, [name]: "asking the drip for QOR" } });
+          const res = await fetch("/api/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a.cosmos }) });
+          const body = (await res.json()) as { hash?: string; error?: string };
+          if (!res.ok || !body.hash) throw new Error(`Drip refused: ${body.error ?? res.status}`);
+          note({ kind: "fund", ok: true, text: `${name}: received 3 QOR for fees`, tx: body.hash });
+          for (let i = 0; i < 10 && (await viewOf(name)).uqor < 1_000_000n; i++) await pause(1500);
+          v = await viewOf(name);
+        }
+        if (v.pqc === "another key") throw new Error(`${name}'s account already has a different PQC key on chain.`);
+        if (v.pqc === "none") {
+          set({ busy: { ...get().busy, [name]: "registering the ML-DSA-87 key" } });
+          const r = await C.registerPqcKey(a);
+          note({ kind: "pqc", ok: true, text: `${name}: ML-DSA-87 key registered in the chain's PQC registry with proof of possession (block ${r.height.toLocaleString()})`, tx: r.hash });
+          await pause(2500);
+          v = await viewOf(name);
+        }
+        if (v.kem !== "this key") {
+          set({ busy: { ...get().busy, [name]: "publishing the ML-KEM-1024 key" } });
+          const r = await C.registerKemKey(a, findIdentity(name).seal.mlkemPublicKey);
+          note({ kind: "kem", ok: true, text: `${name}: ML-KEM-1024 key published in the chain's KEM registry, so others can seal to ${name}`, tx: r.hash });
+          await pause(2500);
+          v = await viewOf(name);
+        }
+        if (!v.window.live || v.window.remainingTxs < 2n || v.window.remainingBlocks < 100n) {
+          set({ busy: { ...get().busy, [name]: "opening an EVM window" } });
+          const r = await C.openWindow(a, 3000n, 12n);
+          note({ kind: "window", ok: true, text: `${name}: EVM window opened with a hybrid secp256k1 + ML-DSA-87 transaction (12 transactions, 3,000 blocks)`, tx: r.hash });
+          await pause(2500);
+          await viewOf(name);
+        }
+      }),
 
     quickStart: async () => {
       if (get().chain.height === null) await get().refreshChain();
       requireHeight();
-      for (const name of ["alice", "bob", "moderator"]) if (!get().identities.some((i) => i.name === name)) get().addIdentity(name);
-      if (!liveEpoch("alice")) get().registerEpoch("alice", 600);
+      for (const name of ["alice", "bob", "moderator"]) if (!get().identities.some((i) => i.name === name)) await get().addIdentity(name);
+      await get().prepare("alice");
+      await get().prepare("bob");
+      await get().prepare("moderator");
+      if (!liveEpoch("alice")) await get().registerEpoch("alice", 600);
     },
 
-    registerEpoch: (owner, blocks) => {
-      const height = requireHeight();
-      if (!Number.isInteger(blocks) || blocks < 10) throw new Error("An epoch must last at least 10 blocks.");
-      const id = findIdentity(owner);
-      const epochId = Math.max(0, ...get().epochs.filter((e) => e.owner === owner).map((e) => e.epochId)) + 1;
-      const epoch = L.newEpoch(id, epochId, height + blocks);
-      const stored: StoredEpoch = { owner, epochId, expiresAt: epoch.expiresAt, seed: h(epoch.seed), binding: h(epoch.binding), published: false, registeredAt: height };
-      commit(
-        { epochs: [...get().epochs, stored] },
-        { kind: "epoch", ok: true, text: `${owner}: epoch ${epochId} bound by the long-term key, reports accepted until block ${stored.expiresAt}` },
-      );
-      return stored;
-    },
+    registerEpoch: (owner, blocks) =>
+      busy(owner, "registering an epoch key", async () => {
+        if (!Number.isInteger(blocks) || blocks < 10) throw new Error("An epoch must last at least 10 blocks.");
+        const id = findIdentity(owner);
+        const a = findAccount(owner);
+        const height = await C.evmHeight();
+        const epochId = Math.max(0, ...get().epochs.filter((e) => e.owner === owner).map((e) => e.epochId), Number(await C.publicClient.readContract({ address: C.EPOCHS_ADDRESS, abi: C.EPOCHS_ABI, functionName: "epochCount", args: [a.evm] })) - 1) + 1;
+        const epoch = L.newEpoch(id, epochId, height + blocks);
+        let r: C.EvmResult;
+        try {
+          r = await C.registerEpoch(a, epoch);
+        } catch (e) {
+          if (e instanceof C.ChainRefusal) throw new Error(`LueEpochs refused: ${explainRefusal(e)}`);
+          throw e;
+        }
+        const stored: StoredEpoch = { owner, epochId, expiresAt: epoch.expiresAt, seed: h(epoch.seed), binding: h(epoch.binding), published: false, registeredAt: r.block, tx: r.hash };
+        commit(
+          { epochs: [...get().epochs, stored] },
+          { kind: "epoch", ok: true, text: `${owner}: epoch ${epochId} registered on LueEpochs, bound by the registered long-term key; reports accepted until block ${stored.expiresAt.toLocaleString()}`, tx: r.hash },
+        );
+        void viewOf(owner).catch(() => undefined);
+        return stored;
+      }),
 
-    publishSeed: (owner, epochId) => {
-      const height = requireHeight();
-      const e = get().epochs.find((x) => x.owner === owner && x.epochId === epochId);
-      if (!e) throw new Error("No such epoch.");
-      if (height <= e.expiresAt) throw new Error(`Epoch ${epochId} is open until block ${e.expiresAt}; the seed can be published after that.`);
-      commit(
-        { epochs: get().epochs.map((x) => (x === e ? { ...x, published: true } : x)) },
-        { kind: "seed", ok: true, text: `${owner}: seed of epoch ${epochId} published at block ${height}; anyone can now sign in that epoch` },
-      );
-    },
+    publishSeed: (owner, epochId) =>
+      busy(owner, "publishing a seed", async () => {
+        const e = get().epochs.find((x) => x.owner === owner && x.epochId === epochId);
+        if (!e) throw new Error("No such epoch.");
+        let r: C.EvmResult;
+        try {
+          r = await C.publishSeed(findAccount(owner), epochId, b(e.seed));
+        } catch (err) {
+          if (err instanceof C.ChainRefusal) throw new Error(`LueEpochs refused: ${explainRefusal(err)}`);
+          throw err;
+        }
+        commit(
+          { epochs: get().epochs.map((x) => (x === e ? { ...x, published: true, seedTx: r.hash } : x)) },
+          { kind: "seed", ok: true, text: `${owner}: seed of epoch ${epochId} published on chain at block ${r.block.toLocaleString()}; anyone can now sign in that epoch`, tx: r.hash },
+        );
+      }),
 
-    send: ({ from, to, text, dishonestText }) => {
+    send: async ({ from, to, text, dishonestText }) => {
       if (!text.trim()) throw new Error("Write a message first.");
       if (from === to) throw new Error("Pick two different people.");
       const sender = findIdentity(from);
       const recipient = findIdentity(to);
+      const kem = await C.kemState(findAccount(to).cosmos, recipient.seal.mlkemPublicKey);
+      if (kem !== "this key") throw new Error(kem === "none" ? `${to} has no ML-KEM-1024 key in the chain's KEM registry. Press “Get ready” for ${to} on the Keys page.` : `The key on chain for ${to} is not the one this browser would seal to.`);
       const live = liveEpoch(from);
       if (!live) throw new Error(`${from} has no open epoch. Register one on the Keys page first.`);
       const epoch = L.newEpoch(sender, live.epochId, live.expiresAt, b(live.seed));
@@ -287,96 +469,117 @@ export const useConsole = create<State>((set, get) => {
       }
     },
 
-    report: ({ reporter, messageIds, mode, moderator, tamper, forgedText }) => {
-      const height = requireHeight();
-      const chosen = messageIds.map((id) => get().messages.find((m) => m.id === id)).filter((m): m is StoredMessage => Boolean(m));
-      if (tamper !== "forged" && chosen.length === 0) throw new Error("Pick at least one message.");
-      const sender = tamper === "forged" ? (chosen[0]?.from ?? "alice") : chosen[0]!.from;
-      if (mode === "sealed" && !moderator) throw new Error("Pick a moderator for a sealed report.");
-      let items: L.ReportItem[] = [];
-      for (const m of chosen) {
-        const opened = get().openMessage(m);
-        if (!opened.ok) throw new Error(`Message ${m.id} does not open for ${m.to}: ${opened.reason}`);
-        items.push({ post: fromStoredPost(m.post), kf: opened.kf, text: opened.text });
-      }
-      const me = findIdentity(reporter);
-      switch (tamper) {
-        case "edit": {
-          const first = items[0]!;
-          const words = first.text.split(" ");
-          words[words.length - 1] = words.length > 1 ? "nothing." : `${first.text} (edited)`;
-          items[0] = { ...first, text: words.join(" ") };
-          break;
+    report: ({ reporter, messageIds, mode, moderator, tamper, forgedText }) =>
+      busy(reporter, "filing a report", async () => {
+        const chosen = messageIds.map((id) => get().messages.find((m) => m.id === id)).filter((m): m is StoredMessage => Boolean(m));
+        if (tamper !== "forged" && chosen.length === 0) throw new Error("Pick at least one message.");
+        const sender = tamper === "forged" ? (chosen[0]?.from ?? get().epochs.find((e) => e.published)?.owner ?? "alice") : chosen[0]!.from;
+        if (mode === "sealed" && !moderator) throw new Error("Pick a moderator for a sealed report.");
+        if (mode === "sealed" && moderator) {
+          const kem = await C.kemState(findAccount(moderator).cosmos, findIdentity(moderator).seal.mlkemPublicKey);
+          if (kem !== "this key") throw new Error(`${moderator} has no matching ML-KEM-1024 key in the chain's KEM registry. Press “Get ready” for ${moderator} on the Keys page.`);
         }
-        case "drop":
-          if (items.length < 3) throw new Error("Pick at least three consecutive messages to drop the middle one.");
-          items = [items[0]!, ...items.slice(2)];
-          break;
-        case "reorder":
-          if (items.length < 2) throw new Error("Pick at least two messages to reorder.");
-          items = [items[1]!, items[0]!, ...items.slice(2)];
-          break;
-        case "reroute": {
-          const other = get().identities.find((i) => i.name !== reporter && i.name !== sender);
-          if (!other) throw new Error("Make a third identity to reroute to.");
-          items[0] = { ...items[0]!, post: { ...items[0]!.post, recipientId: identity(other).id } };
-          break;
+        let items: L.ReportItem[] = [];
+        for (const m of chosen) {
+          const opened = get().openMessage(m);
+          if (!opened.ok) throw new Error(`Message ${m.id} does not open for ${m.to}: ${opened.reason}`);
+          items.push({ post: fromStoredPost(m.post), kf: opened.kf, text: opened.text });
         }
-        case "move-signature": {
-          const decoy = L.frank({ sender: findIdentity(sender), epoch: L.newEpoch(findIdentity(sender), 0, 0), recipient: me, text: "decoy" });
-          items[0] = { ...items[0]!, post: { ...items[0]!.post, envelope: decoy.envelope } };
-          break;
+        const me = findIdentity(reporter);
+        switch (tamper) {
+          case "edit": {
+            const first = items[0]!;
+            const words = first.text.split(" ");
+            words[words.length - 1] = words.length > 1 ? "nothing." : `${first.text} (edited)`;
+            items[0] = { ...first, text: words.join(" ") };
+            break;
+          }
+          case "drop":
+            if (items.length < 3) throw new Error("Pick at least three consecutive messages to drop the middle one.");
+            items = [items[0]!, ...items.slice(2)];
+            break;
+          case "reorder":
+            if (items.length < 2) throw new Error("Pick at least two messages to reorder.");
+            items = [items[1]!, items[0]!, ...items.slice(2)];
+            break;
+          case "reroute": {
+            const other = get().identities.find((i) => i.name !== reporter && i.name !== sender);
+            if (!other) throw new Error("Make a third identity to reroute to.");
+            items[0] = { ...items[0]!, post: { ...items[0]!.post, recipientId: findIdentity(other.name).id } };
+            break;
+          }
+          case "move-signature": {
+            const decoy = L.frank({ sender: findIdentity(sender), epoch: L.newEpoch(findIdentity(sender), 0, 0), recipient: me, text: "decoy" });
+            items[0] = { ...items[0]!, post: { ...items[0]!.post, envelope: decoy.envelope } };
+            break;
+          }
+          case "forged": {
+            const published = get().epochs.find((e) => e.owner === sender && e.published);
+            if (!published) throw new Error(`${sender} has no published seed yet. Publish one on the Keys page after an epoch closes.`);
+            items = [L.forgeWithSeed({ seed: b(published.seed), epochId: published.epochId, senderId: findIdentity(sender).id, recipient: me, text: forgedText?.trim() || `${sender} never wrote this.` })];
+            break;
+          }
+          default:
+            break;
         }
-        case "forged": {
-          const published = get().epochs.find((e) => e.owner === sender && e.published);
-          if (!published) throw new Error(`${sender} has no published seed yet. Publish one on the Keys page after an epoch closes.`);
-          items = [L.forgeWithSeed({ seed: b(published.seed), epochId: published.epochId, senderId: findIdentity(sender).id, recipient: me, text: forgedText?.trim() || `${sender} never wrote this.` })];
-          break;
-        }
-        default:
-          break;
-      }
-      let ok = true;
-      let reason: string;
-      try {
-        const n = L.verifyReport({ items, epochOf, ownerPub: findIdentity(sender).signPub, now: height });
-        reason = `${n} message${n === 1 ? "" : "s"} from ${sender} verified at block ${height}`;
-      } catch (error) {
-        ok = false;
-        reason = error instanceof Error ? error.message : String(error);
-      }
-      const sealed = ok && mode === "sealed" && moderator ? h(L.sealReport(items, findIdentity(moderator))) : null;
-      const rec: StoredReport = {
-        id: uid(),
-        reporter,
-        sender,
-        mode,
-        moderator: mode === "sealed" ? moderator : null,
-        tamper,
-        messageIds,
-        items: items.map((i) => ({ post: toStoredPost(i.post), kf: h(i.kf), text: mode === "sealed" ? "" : i.text })),
-        sealed,
-        block: height,
-        ok,
-        reason,
-        at: Date.now(),
-      };
-      commit({ reports: [rec, ...get().reports] }, { kind: "report", ok, text: `${reporter} reported ${sender} (${mode}${tamper === "none" ? "" : `, ${tamper}`}): ${ok ? "recorded" : `refused: ${reason}`}` });
-      return rec;
-    },
+        const epochIds = [...new Set(items.map((i) => i.post.epochId))];
+        if (epochIds.length !== 1) throw new Error("These messages span more than one epoch. File one report per epoch.");
+        const epochId = epochIds[0]!;
+        const senderAddr = findIdentity(sender).address;
+        const epochPub = await C.readEpochPub(senderAddr, epochId);
+        if (!epochPub) throw new Error(`${sender} never registered epoch ${epochId} on chain.`);
+        const call = C.reportCall({
+          sender: senderAddr,
+          epochId,
+          epochPub,
+          items,
+          ...(mode === "sealed" && moderator ? { moderator: findIdentity(moderator).address, sealed: L.sealReport(items, findIdentity(moderator)) } : {}),
+        });
 
-    moderate: (r, moderator) => {
+        const a = findAccount(reporter);
+        const height = await C.evmHeight();
+        let rec: StoredReport = { id: uid(), reporter, sender, mode, moderator: mode === "sealed" ? moderator : null, tamper, messageIds, block: height, ok: false, reason: "", chainError: null, tx: null, gasUsed: null, at: Date.now() };
+        try {
+          await C.simulateEvm(a, call);
+        } catch (e) {
+          if (!(e instanceof C.ChainRefusal)) throw e;
+          rec = { ...rec, reason: explainRefusal(e), chainError: e.message };
+          commit({ reports: [rec, ...get().reports] }, { kind: "report", ok: false, text: `${reporter} reported ${sender} (${mode}, ${tamper}): LueReports refused with ${e.message}` });
+          return rec;
+        }
+        const v = await viewOf(reporter);
+        if (!v.window.live || v.window.remainingTxs < 1n) throw new Error(`The chain accepts this report. ${reporter} needs an open EVM window to file it: press “Get ready” on the Keys page.`);
+        const r = await C.fileReport(a, call);
+        const n = items.length;
+        rec = { ...rec, ok: true, block: r.block, tx: r.hash, gasUsed: r.gasUsed, reason: `${n} message${n === 1 ? "" : "s"} from ${sender} recorded by LueReports at block ${r.block.toLocaleString()}` };
+        commit({ reports: [rec, ...get().reports] }, { kind: "report", ok: true, text: `${reporter} reported ${sender} (${mode}): ${rec.reason}`, tx: r.hash });
+        void get().refreshReports();
+        void viewOf(reporter).catch(() => undefined);
+        return rec;
+      }),
+
+    moderate: async (r, moderator) => {
       try {
-        if (!r.sealed) throw new Error("This report is not sealed.");
-        if (r.moderator !== moderator) throw new Error(`This report is sealed to ${r.moderator}, not ${moderator}.`);
-        const opened = L.openReport(b(r.sealed), findIdentity(moderator));
-        const items = opened.map((o, i) => ({ post: fromStoredPost(r.items[i]!.post), ...o }));
-        L.verifyReport({ items, epochOf, ownerPub: findIdentity(r.sender).signPub, now: r.block });
-        commit({}, { kind: "moderate", ok: true, text: `${moderator} opened report ${r.id} and re-checked ${items.length} message(s)` });
-        return { ok: true, reason: "Commitments, signatures and order all check out.", texts: items.map((i) => i.text) };
+        if (r.kind !== "sealed" || !r.sealedBlob) throw new Error("This report is not sealed.");
+        const me = findIdentity(moderator);
+        if (r.moderator !== me.address) throw new Error(`This report is sealed to ${get().nameOf(r.moderator ?? "") ?? r.moderator}, not ${moderator}.`);
+        const back = await C.postsOfReport(r.tx);
+        const openings = L.openReport(b(r.sealedBlob.slice(2)), me);
+        if (openings.length !== back.posts.length) throw new Error("The sealed openings do not match the posts on chain.");
+        const items = back.posts.map((p, i) => ({
+          post: { envelope: new Uint8Array(0), envHash: p.envHash, C: p.C, sig: p.sig, prevHash: p.prevHash, epochId: back.epochId, senderId: L.idOf(back.sender), recipientId: p.recipientId },
+          ...openings[i]!,
+        }));
+        // The chain already checked the binding, signatures, order and window when it accepted the report;
+        // the moderator adds the commitment check over the sealed text.
+        items.forEach((it, i) => {
+          if (!L.eq(L.commit(it.kf, new TextEncoder().encode(it.text)), it.post.C)) throw new Error(`message ${i + 1}: text does not match the sender's commitment`);
+        });
+        note({ kind: "moderate", ok: true, text: `${moderator} opened sealed report #${r.id} and checked ${items.length} commitment(s) against the posts on chain` });
+        return { ok: true, reason: "Every commitment matches the text, and the chain already checked signatures, order and window.", texts: items.map((i) => i.text) };
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        commit({}, { kind: "moderate", ok: false, text: `${moderator} could not open report ${r.id}: ${reason}` });
+        note({ kind: "moderate", ok: false, text: `${moderator} could not verify sealed report #${r.id}: ${reason}` });
         return { ok: false, reason, texts: [] };
       }
     },
@@ -385,7 +588,7 @@ export const useConsole = create<State>((set, get) => {
 
 export const TAMPERS: { value: Tamper; label: string; hint: string }[] = [
   { value: "none", label: "Honest report", hint: "Submit exactly what you received." },
-  { value: "edit", label: "Edit a word", hint: "Change the last word of the first message." },
+  { value: "edit", label: "Edit a word", hint: "Change the last word of the first message. A public report shows the refusal on chain; a sealed one is caught by the moderator." },
   { value: "drop", label: "Drop the middle message", hint: "Needs three consecutive messages." },
   { value: "reorder", label: "Swap the first two", hint: "Needs two consecutive messages." },
   { value: "reroute", label: "Claim it was sent to someone else", hint: "Swap the recipient on the first message." },

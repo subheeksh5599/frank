@@ -1,0 +1,163 @@
+{
+  "ranAt": "2026-11-29T09:40:21.372Z",
+  "deployment": {
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "evmRpc": "https://evm-testnet.qore.host",
+    "rest": "https://api-testnet.qore.host",
+    "rpc": "https://rpc-testnet.qore.host",
+    "explorer": "https://dashboard.qorechain.io/explorer",
+    "LueEpochs": {
+      "address": "0x7646879512c45d24bb4a9d3feea21204b6e1c38b",
+      "block": 10961059
+    },
+    "LueReports": {
+      "address": "0xead69e740e44fe54aa21474d00f61b1db0835e8a",
+      "block": 10961061
+    }
+  },
+  "steps": [
+    {
+      "step": "alice: state",
+      "evm": "0xdc75e1d54e3f2584afda92b4bfa2d00471baa303",
+      "cosmos": "qor1m367r42w8ujcft76j26tlgksq3cm4gcrwyaedz",
+      "uqor": "71610695",
+      "pqc": "this key",
+      "window": true,
+      "txsLeft": "15"
+    },
+    {
+      "step": "bob: state",
+      "evm": "0x295e7ea4ea0d48dc66da185723fa95dcb0c4af24",
+      "cosmos": "qor19908af82p4ydcek6rptj8754mjcvfteyjqlc5c",
+      "uqor": "2525817",
+      "pqc": "this key",
+      "window": true,
+      "txsLeft": "10"
+    },
+    {
+      "step": "bob: ML-KEM-1024 key published",
+      "hash": "A88B76E0EB11E45D7F3F7044400AEDD040D68AC039A593B549CCFBF9355A0C07",
+      "height": 10962168
+    },
+    {
+      "step": "alice: bob's key read from the KEM registry",
+      "matches": true
+    },
+    {
+      "step": "alice: epoch registered",
+      "epochId": 3,
+      "expiresAt": 10962773,
+      "hash": "0x59eba7e103836075923eafd71142f1206a726c34ac2fc03fd2fe037f78bd6fb8",
+      "block": 10962176,
+      "gasUsed": 336828
+    },
+    {
+      "step": "alice: epoch read back",
+      "pubHashMatches": true,
+      "expiresAt": 10962773
+    },
+    {
+      "step": "bob: opened 3 messages",
+      "envelopeBytes": [
+        1769,
+        1773,
+        1765
+      ],
+      "sigBytes": 4627
+    },
+    {
+      "step": "refusal drill: edited word",
+      "chain": "CommitmentMismatch(0)"
+    },
+    {
+      "step": "refusal drill: middle message dropped",
+      "chain": "OutOfOrder(1)"
+    },
+    {
+      "step": "refusal drill: first two swapped",
+      "chain": "OutOfOrder(1)"
+    },
+    {
+      "step": "refusal drill: claimed as sent to carol",
+      "chain": "SignatureInvalid(0)"
+    },
+    {
+      "step": "refusal drill: signature moved to another envelope",
+      "chain": "SignatureInvalid(0)"
+    },
+    {
+      "step": "refusal drill: key alice never bound",
+      "chain": "WrongEpochKey()"
+    },
+    {
+      "step": "refusal drill: signature by an unbound key, with alice's real epoch key named",
+      "chain": "SignatureInvalid(0)"
+    },
+    {
+      "step": "refusal drill: filed by someone who is not the recipient",
+      "chain": "NotTheRecipient(0)"
+    },
+    {
+      "step": "bob: public report mined",
+      "hash": "0x63805a70ec229733205d2a98b1ac5e12b805efdd30cb13d274d864185a0615ca",
+      "block": 10962180,
+      "gasUsed": 737516
+    },
+    {
+      "step": "bob: sealed report mined",
+      "hash": "0xa6a3d18c753546c58a73a7e0631bf0b8f1dc46bd94bef56062c7e57e23cb6934",
+      "block": 10962182,
+      "gasUsed": 794150,
+      "sealedBytes": 2024
+    },
+    {
+      "step": "moderator: sealed report re-checked",
+      "verified": 3,
+      "texts": [
+        "Pay me by Friday.",
+        "Or I post the photos.",
+        "Last warning."
+      ]
+    },
+    {
+      "step": "chain: public report texts",
+      "texts": [
+        "Pay me by Friday.",
+        "Or I post the photos.",
+        "Last warning."
+      ]
+    },
+    {
+      "step": "alice: short epoch registered",
+      "epochId": 4,
+      "expiresAt": 10962193,
+      "hash": "0x19c5e501c1c4977c4bd6ff1b1e7f8ad9b454faf6b2fa36645ab73f23d245adbc",
+      "block": 10962185,
+      "gasUsed": 336696
+    },
+    {
+      "step": "refusal drill: in-window report (control)",
+      "chain": "accepted by eth_call"
+    },
+    {
+      "step": "refusal drill: reported after the epoch closed",
+      "chain": "ReportedAfterExpiry(10962193)"
+    },
+    {
+      "step": "alice: seed published",
+      "hash": "0x09f0312da7a4ab16da1cd15f21f700a9b730dc068c5282b39096ef68d3894110",
+      "block": 10962196,
+      "gasUsed": 53608
+    },
+    {
+      "step": "seed read back",
+      "published": true,
+      "derivesRegisteredKey": true
+    },
+    {
+      "step": "refusal drill: forgery with the published seed",
+      "chain": "ReportedAfterExpiry(10962193)"
+    }
+  ]
+}

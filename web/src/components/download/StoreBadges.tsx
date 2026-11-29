@@ -14,7 +14,7 @@ const PILL: CSSProperties = {
 const DOT: CSSProperties = { width: "6px", height: "6px", borderRadius: "9999px", background: "rgba(10,10,10,0.32)" };
 const LIVE_DOT: CSSProperties = { ...DOT, background: "#34d399" };
 
-/** Where Lue runs today: the browser console now, the testnet contracts next. */
+/** Where Lue runs today: the browser console and the contracts on the QoreChain testnet. */
 export function StoreBadges() {
   return (
     <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
@@ -23,8 +23,8 @@ export function StoreBadges() {
         Browser console · available now
       </div>
       <div style={PILL}>
-        <span style={DOT} />
-        Testnet contracts · not deployed yet
+        <span style={LIVE_DOT} />
+        Testnet contracts · live on QoreChain
       </div>
     </div>
   );

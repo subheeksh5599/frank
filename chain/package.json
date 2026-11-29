@@ -1,0 +1,25 @@
+{
+  "name": "lue-chain",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "status": "node account.mjs status",
+    "register": "node account.mjs register",
+    "window": "node account.mjs open",
+    "deploy": "node deploy.mjs",
+    "e2e": "tsx e2e.ts",
+    "probe": "node probe.mjs",
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "@cosmjs/stargate": "^0.39.0",
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
+    "@qorechain/evm": "^0.14.0",
+    "@qorechain/qoreseal": "^0.1.0",
+    "@qorechain/sdk": "^0.14.0",
+    "tsx": "^4.23.15",
+    "viem": "^2.58.8"
+  },
+  "description": "Deploy, account and live end-to-end scripts for the Lue contracts on the QoreChain testnet."
+}

@@ -4,6 +4,7 @@
 import * as qs from "@qorechain/qoreseal";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { DEPLOYMENT } from "./deployment.ts";
 
 export const CHAIN_ID = "qorechain-diana";
 export const PURPOSE = "lue-message";
@@ -44,34 +45,45 @@ const refuse = (why: string): never => {
 
 // --- identities and epochs ---------------------------------------------------
 
+/**
+ * An identity is a QoreChain account. Its id is the account's 20-byte EVM address,
+ * left-padded to 32 bytes, and its long-term ML-DSA-87 key is the one the chain's
+ * PQC registry holds for that account.
+ */
 export type Identity = {
   name: string;
+  address: string;
   id: Bytes;
-  signSeed: Bytes;
   signPub: Bytes;
   signSecret: Bytes;
   seal: qs.SealKeyPair;
 };
 
+export const idOf = (address: string): Bytes => cat(new Uint8Array(12), fromHex(address.replace(/^0x/, "").toLowerCase()));
+export const addressOf = (id: Bytes): string => `0x${toHex(id.slice(12))}`;
+
+export function makeIdentity(args: { name: string; address: string; signPub: Bytes; signSecret: Bytes; sealSeed?: Bytes }): Identity {
+  const { name, address, signPub, signSecret, sealSeed } = args;
+  return { name, address: address.toLowerCase(), id: idOf(address), signPub, signSecret, seal: sealSeed ? qs.sealKeysFromSeed(sealSeed) : qs.generateSealKeys() };
+}
+
+/** An identity that is not on chain, for tests: its address is the tail of SHA-256(name). */
 export function newIdentity(name: string, signSeed: Bytes = random(32), sealSeed?: Bytes): Identity {
   const sign = ml_dsa87.keygen(signSeed);
-  return {
-    name,
-    id: sha256(enc.encode(name)),
-    signSeed,
-    signPub: sign.publicKey,
-    signSecret: sign.secretKey,
-    seal: sealSeed ? qs.sealKeysFromSeed(sealSeed) : qs.generateSealKeys(),
-  };
+  return makeIdentity({ name, address: `0x${toHex(sha256(enc.encode(name)).slice(12))}`, signPub: sign.publicKey, signSecret: sign.secretKey, ...(sealSeed ? { sealSeed } : {}) });
 }
 
 /** What the epochs contract stores for one epoch. */
 export type EpochRecord = { epochId: number; expiresAt: number; publicKey: Bytes; binding: Bytes; seed?: Bytes | undefined };
 export type Epoch = EpochRecord & { seed: Bytes; secretKey: Bytes };
 
+/** Exactly `LueEpochs.bindingMessage`: the tag, chain id, contract, owner, epoch id, expiry and key. */
+export const bindingMessage = (ownerId: Bytes, epochId: number, expiresAt: number, publicKey: Bytes): Bytes =>
+  cat(TAG_BIND, u64(DEPLOYMENT.evmChainId), fromHex(DEPLOYMENT.LueEpochs.address.slice(2)), ownerId, u32(epochId), u64(expiresAt), publicKey);
+
 export function newEpoch(owner: Identity, epochId: number, expiresAt: number, seed: Bytes = random(32)): Epoch {
   const key = ml_dsa87.keygen(seed);
-  const msg = cat(TAG_BIND, owner.id, u32(epochId), u64(expiresAt), key.publicKey);
+  const msg = bindingMessage(owner.id, epochId, expiresAt, key.publicKey);
   return { epochId, expiresAt, seed, publicKey: key.publicKey, secretKey: key.secretKey, binding: ml_dsa87.sign(msg, owner.signSecret) };
 }
 
@@ -87,12 +99,14 @@ export const publicEpoch = (e: Epoch, published: boolean): EpochRecord => ({
 // --- sending -----------------------------------------------------------------
 
 export const commit = (kf: Bytes, m: Bytes): Bytes => sha256(cat(TAG_COMMIT, kf, m));
-const signBytes = (C: Bytes, envHash: Bytes, recipientId: Bytes, prevHash: Bytes, epochId: number) =>
+export const signBytes = (C: Bytes, envHash: Bytes, recipientId: Bytes, prevHash: Bytes, epochId: number) =>
   cat(TAG_SIGN, C, envHash, recipientId, prevHash, u32(epochId));
 export const messageHash = (C: Bytes, envHash: Bytes): Bytes => sha256(cat(C, envHash));
 
 export type Post = {
   envelope: Bytes;
+  /** Set when only the envelope's hash is known (a report read back from the chain). */
+  envHash?: Bytes;
   C: Bytes;
   sig: Bytes;
   prevHash: Bytes;
@@ -101,7 +115,9 @@ export type Post = {
   recipientId: Bytes;
 };
 
-export const postHash = (p: Post): Bytes => messageHash(p.C, sha256(p.envelope));
+export const sha256Of = (x: Bytes): Bytes => sha256(x);
+export const envHashOf = (p: Post): Bytes => p.envHash ?? sha256(p.envelope);
+export const postHash = (p: Post): Bytes => messageHash(p.C, envHashOf(p));
 
 export function frank(args: {
   sender: Identity;
@@ -135,9 +151,9 @@ export type EpochLookup = (senderId: Bytes, epochId: number) => EpochRecord | un
 function checkSignature(post: Post, epoch: EpochRecord | undefined, ownerPub: Bytes): void {
   if (!epoch) refuse("no epoch key published for this epoch");
   const e = epoch as EpochRecord;
-  const bind = cat(TAG_BIND, post.senderId, u32(e.epochId), u64(e.expiresAt), e.publicKey);
+  const bind = bindingMessage(post.senderId, e.epochId, e.expiresAt, e.publicKey);
   if (!ml_dsa87.verify(e.binding, bind, ownerPub)) refuse("epoch key is not bound to the sender");
-  const bytes = signBytes(post.C, sha256(post.envelope), post.recipientId, post.prevHash, post.epochId);
+  const bytes = signBytes(post.C, envHashOf(post), post.recipientId, post.prevHash, post.epochId);
   if (!ml_dsa87.verify(post.sig, bytes, e.publicKey)) refuse("sender signature does not verify");
 }
 

@@ -78,8 +78,9 @@ test("a sealed report opens only for the moderator", () => {
   assert.equal(L.verifyReport({ ...ctx, items, now: 500 }), 3);
 });
 
-test("keys restore from their seeds", () => {
-  const again = L.newIdentity("alice", alice.signSeed);
-  assert.ok(L.eq(again.signPub, alice.signPub));
+test("an identity is its account, padded to 32 bytes", () => {
+  assert.equal(alice.id.length, 32);
+  assert.ok(alice.id.slice(0, 12).every((x) => x === 0));
+  assert.equal(L.addressOf(alice.id), alice.address);
   assert.equal(t0.post.sig.length, L.SIZES.mldsaSig);
 });

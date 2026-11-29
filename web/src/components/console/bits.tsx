@@ -102,3 +102,30 @@ export const blocksToTime = (blocks: number, secs: number | null): string => {
   if (s < 5400) return `${Math.round(s / 60)} min`;
   return `${(s / 3600).toFixed(1)} h`;
 };
+
+/** Like `attempt`, for actions that talk to the chain. */
+export async function attemptAsync<T>(fn: () => Promise<T>, success?: (value: T) => { title: string; description?: string } | null): Promise<T | undefined> {
+  try {
+    const value = await fn();
+    const msg = success?.(value);
+    if (msg) toast.add({ title: msg.title, description: msg.description, type: "success" });
+    return value;
+  } catch (error) {
+    toast.add({ title: "Refused", description: error instanceof Error ? error.message : String(error), type: "error" });
+    return undefined;
+  }
+}
+
+const EXPLORER = "https://dashboard.qorechain.io/explorer";
+
+/** A transaction hash, linked to the QoreChain explorer (switch it to Testnet). */
+export function TxLink({ hash, label }: { hash: string; label?: string }) {
+  const h = hash.startsWith("0x") ? hash : hash.toUpperCase();
+  return (
+    <a className="num text-xs text-primary underline-offset-2 hover:underline" href={`${EXPLORER}/tx/${h}`} rel="noreferrer" target="_blank" title={h}>
+      {label ?? `${h.slice(0, 8)}…${h.slice(-6)}`}
+    </a>
+  );
+}
+
+export const qor = (uqor: bigint): string => `${(Number(uqor) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 })} QOR`;

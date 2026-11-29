@@ -35,7 +35,7 @@ Remove the chain and the report goes back to being "trust our server".
 
 ## Demo beats
 
-1. Alice sends Bob three sealed messages. The chain shows only ciphertext.
+1. Alice sends Bob three sealed messages, each sealed to the ML-KEM-1024 key Bob published in the chain's KEM registry. Nothing about them is on chain.
 2. Bob files a sealed report on all three. The contract records it; only the moderator can read the text.
 3. Bob edits one word and reports again. Refused.
 4. Bob drops the middle message from the report. Refused.
@@ -66,6 +66,6 @@ Originality is capped because franking is a known mechanism; what is new is the 
 
 | # | Check | Status |
 |---|---|---|
-| 1 | Protocol rules hold for every honest and dishonest case | Done: 14 of 14 tests pass |
-| 2 | One `pqcVerify` per reported message fits a normal transaction | About 84,000 gas by QoreChain's published formula; measure on testnet |
-| 3 | `pqcKeyStatus` returns a registered ML-DSA-87 key with proof of possession for the demo accounts | Register the accounts on testnet |
+| 1 | Protocol rules hold for every honest and dishonest case | Done: 14 reference tests, 33 contract tests, 11 browser tests |
+| 2 | One `pqcVerify` per reported message fits a normal transaction | Done: a three-message report used 737,516 gas on testnet |
+| 3 | `pqcKeyStatus` returns a registered ML-DSA-87 key with proof of possession for the demo accounts | Done: registered on testnet, `possessionProven = true`, read by `LueEpochs` |

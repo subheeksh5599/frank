@@ -53,12 +53,23 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   const hydrate = useConsole((s) => s.hydrate);
   const refreshChain = useConsole((s) => s.refreshChain);
 
+  const refreshAccounts = useConsole((s) => s.refreshAccounts);
+  const refreshReports = useConsole((s) => s.refreshReports);
+
   useEffect(() => {
-    hydrate();
+    void hydrate();
     void refreshChain();
-    const timer = window.setInterval(() => void refreshChain(), 6000);
+    void refreshReports();
+    let tick = 0;
+    const timer = window.setInterval(() => {
+      void refreshChain();
+      if (++tick % 3 === 0) {
+        void refreshAccounts();
+        void refreshReports();
+      }
+    }, 6000);
     return () => window.clearInterval(timer);
-  }, [hydrate, refreshChain]);
+  }, [hydrate, refreshChain, refreshAccounts, refreshReports]);
 
   const current = NAV.find((n) => (n.href === "/dashboard" ? pathname === "/dashboard" || pathname === "/dashboard/" : pathname.startsWith(n.href)));
 
@@ -117,7 +128,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
               <div className="hidden truncate text-xs text-muted-foreground sm:block">{current?.hint}</div>
             </div>
             <Badge className="hidden md:inline-flex" variant="secondary">
-              Crypto runs in this browser · contracts not deployed
+              Keys in this browser · contracts live on testnet
             </Badge>
             <ChainBadge />
           </header>

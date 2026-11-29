@@ -1,25 +1,29 @@
-# Lue protocol, v0 (design)
+# Lue protocol, v0
 
-Every rule below is exercised by `experiments/01-franking/lue.mjs` and its 14 tests. No contract is deployed yet.
+**Live on the QoreChain testnet (`qorechain-diana`, EVM chain 9800):** `LueEpochs` at `0x7646879512c45d24bb4a9d3feea21204b6e1c38b` and `LueReports` at `0xead69e740e44fe54aa21474d00f61b1db0835e8a`. Every rule below is enforced by those contracts (33 Foundry tests), by the browser build (11 tests) and by the reference implementation in `experiments/01-franking/lue.mjs` (14 tests). The live run with real signatures is in [EVIDENCE.md](EVIDENCE.md#live-run-on-the-testnet).
 
 ## Parties and keys
 
+Every party is a QoreChain account. Its **id** is the account's 20-byte EVM address, left-padded with zeros to 32 bytes.
+
 | Party | Key | Where it lives |
 |---|---|---|
-| Sender | Long-term ML-DSA-87 key, registered on chain with proof of possession | Read on chain with `pqcKeyStatus`, which must return `possessionProven = true` |
-| Sender | A short-lived ML-DSA-87 **epoch key**, one per epoch | `LueEpochs` contract: public key, expiry height, binding signature |
-| Recipient | QoreSeal keys (ML-KEM-1024 + X25519) | ML-KEM key in the chain's KEM registry; X25519 key from a signed recipient card |
+| Sender | Long-term ML-DSA-87 key, registered in the chain's PQC registry with proof of possession (`MsgRegisterPQCKey`) | Read by `LueEpochs` with `pqcKeyStatus`, which must return `registered`, algorithm 1 and `possessionProven = true` |
+| Sender | A short-lived ML-DSA-87 **epoch key**, one per epoch | `LueEpochs`: the key's keccak-256 hash, expiry height and registration block; the key itself in the `EpochRegistered` event |
+| Recipient | QoreSeal keys (ML-KEM-1024 + X25519) | ML-KEM-1024 key published in the chain's KEM registry (`MsgRegisterKEMKey`); the sender seals only after reading it back and checking it matches |
 | Moderator | QoreSeal keys | Same as a recipient; receives sealed reports |
+
+On this testnet every Native transaction carries a secp256k1 and an ML-DSA-87 signature, and an account sends EVM transactions only inside an *EVM window* it opened with such a transaction. So the same ML-DSA-87 key that `LueEpochs` trusts also authorises every transaction the account sends.
 
 ## 1. Epochs
 
 The sender makes a fresh epoch key from a 32-byte seed and signs a binding with its long-term key:
 
 ```
-binding = ML-DSA-87.sign(longTermKey, "lue-frank-v1/epoch" ‖ sender ‖ epochId:u32 ‖ expiresAt:u64 ‖ epochPub)
+binding = ML-DSA-87.sign(longTermKey, "lue-frank-v1/epoch" ‖ chainId:u64 ‖ LueEpochs:20 ‖ sender:32 ‖ epochId:u32 ‖ expiresAt:u64 ‖ epochPub)
 ```
 
-`LueEpochs.register(epochId, expiresAt, epochPub, binding)` reads the sender's long-term key with `pqcKeyStatus`, requires proof of possession, and checks `binding` with `pqcVerify` once. Reports later only need one signature check per message.
+The chain id and the contract's address stop a binding made for one deployment from being replayed on another. `LueEpochs.register(epochId, expiresAt, epochPub, binding)`, sent by the sender's own account, reads that account's long-term key with `pqcKeyStatus`, requires proof of possession, and checks `binding` with `pqcVerify` once. Reports later only need one signature check per message.
 
 After `expiresAt`, the sender calls `LueEpochs.publishSeed(epochId, seed)`. Anyone can then derive the epoch secret key and forge messages in that epoch, so an old message carries no weight off chain. Checking that the seed derives the registered public key is done in the browser; the contract only stores it.
 
@@ -55,6 +59,9 @@ A report is a run of one or more consecutive messages. For each message the cont
 | 3 | epoch key registered and bound (done once at `register`) | epoch key is not bound to the sender |
 | 4 | `pqcVerify(epochPub, sig, signBytes)` | sender signature does not verify |
 | 5 | `prevHash` equals the hash of the previous item | does not follow message *n* in the conversation |
+| 6 | every message was franked to the account filing the report | not sent to the account filing the report |
+
+The contract's errors for these, in order: `ReportedAfterExpiry`, `CommitmentMismatch`, `UnknownEpoch` / `WrongEpochKey`, `SignatureInvalid`, `OutOfOrder`, `NotTheRecipient`. A report covers one sender and one epoch; the reporter passes the epoch key, and the contract checks it against the registered hash.
 
 ### Public report
 
@@ -62,7 +69,7 @@ The reporter submits `post`, `k_f` and `m` for each message. All five checks run
 
 ### Sealed report (default)
 
-The reporter seals `[(k_f, m), …]` to the moderator's registered key with QoreSeal and submits the sealed blob together with the posts. The contract runs checks 1, 3, 4 and 5 and records the report. The moderator opens the blob in the browser and runs check 2. Nobody else learns the text.
+The reporter seals `[(k_f, m), …]` to the moderator's registered key with QoreSeal and submits the sealed blob together with the posts. The contract runs checks 1, 3, 4, 5 and 6 and records the report; the blob is in the `SealedReport` event. The moderator reads the event, decodes the posts from the report's transaction, opens the blob in the browser and runs check 2. Nobody else learns the text. A recipient who edits a word inside a sealed report gets it recorded and then caught by the moderator; the console shows both.
 
 ## Guarantees and where they come from
 
@@ -77,12 +84,21 @@ The reporter seals `[(k_f, m), …]` to the moderator's registered key with Qore
 | Old messages carry no weight once the window closes | expiry + published seed | `a report filed after the epoch expired is refused`, `once the epoch key seed is published, anyone can forge a frank that verifies cryptographically` |
 | A sealed report is readable only by the moderator | QoreSeal to the moderator's key | `a sealed report opens only for the moderator, who can verify it` |
 
-## Costs from the chain's own figures
+## Costs, measured on the testnet
 
-QoreChain's `IQorePQC` interface prices `pqcVerify` at 25,000 gas plus 8 per input byte and `pqcKeyStatus` at 2,500. One per-message check passes a 2,592-byte public key, a 4,627-byte signature and about 140 bytes of message, which comes to roughly **84,000 gas per message** by that formula. Not measured yet.
+| Transaction | Gas used |
+|---|---|
+| Deploy `LueEpochs` / `LueReports` | 734,110 / 1,093,154 |
+| `LueEpochs.register` (one `pqcKeyStatus`, one `pqcVerify`) | 336,696 to 353,736 |
+| `LueEpochs.publishSeed` | 53,608 |
+| `LueReports.reportPublic`, three messages | 737,516 to 754,388 |
+| `LueReports.reportSealed`, three messages | 793,898 to 794,150 |
+
+Most of a report's gas is calldata: each message carries a 4,627-byte signature, and the report carries the 2,592-byte epoch key once. QoreChain prices `pqcVerify` at 25,000 gas plus 8 per input byte, about 84,000 per message.
 
 ## Not covered
 
-- The account that posts a message on chain is visible, so who talks to whom is public. Only the content is sealed.
+- Messages themselves never go on chain. A report makes public that the reporter received messages from the sender, and a public report makes the text public.
+- The console keeps all its people in one browser and hands envelopes between them directly. A transport between browsers is not part of v0.
 - Forwarded messages are not traced to their original author in v0.
 - A recipient can decline to report, and the sender can decline to register epochs; Lue only works between people who both use it.

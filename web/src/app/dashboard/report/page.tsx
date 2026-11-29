@@ -6,7 +6,7 @@ import { Input } from "@/components/console/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
 import { Badge } from "@/components/console/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
-import { FieldLabel, NeedsSetup, Pick, Verdict, attempt } from "@/components/console/bits";
+import { FieldLabel, NeedsSetup, Pick, TxLink, Verdict, attemptAsync } from "@/components/console/bits";
 import { TAMPERS, useConsole, type ReportMode, type StoredReport, type Tamper } from "@/lib/console/store";
 
 export default function ReportPage() {
@@ -94,7 +94,7 @@ export default function ReportPage() {
           <Card>
             <CardHeader>
               <CardTitle>Reports filed</CardTitle>
-              <CardDescription>Each verdict comes from the same checks the reports contract runs, against the live block height.</CardDescription>
+              <CardDescription>Every verdict is LueReports' own, on the live testnet. Accepted reports are mined; a refusal is the contract's revert from an eth_call, so it costs nothing.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="max-h-96 overflow-y-auto overscroll-contain">
@@ -112,8 +112,14 @@ export default function ReportPage() {
                     {s.reports.map((r) => (
                       <TableRow key={r.id}>
                         <TableCell className="max-w-72 whitespace-normal">
-                          <Badge variant={r.ok ? "secondary" : "destructive"}>{r.ok ? "recorded" : "refused"}</Badge>
+                          <Badge variant={r.ok ? "secondary" : "destructive"}>{r.ok ? "recorded on chain" : "refused by the contract"}</Badge>
                           <div className="mt-1 text-xs text-muted-foreground">{r.reason}</div>
+                          {r.chainError && <div className="num mt-0.5 text-[11px] text-muted-foreground">{r.chainError}</div>}
+                          {r.tx && (
+                            <div className="mt-0.5">
+                              <TxLink hash={r.tx} /> <span className="num text-[11px] text-muted-foreground">· {r.gasUsed?.toLocaleString()} gas</span>
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           {r.reporter} → {r.sender}
@@ -168,15 +174,26 @@ export default function ReportPage() {
             </div>
             {tamper === "forged" && <Input aria-label="Forged text" onChange={(e) => setForgedText(e.target.value)} placeholder={`${from || "alice"} never wrote this.`} value={forgedText} />}
             <Button
-              disabled={s.chain.height === null || (tamper !== "forged" && chosen.length === 0)}
-              onClick={() => {
-                const r = attempt(() => s.report({ reporter: me, messageIds: chosen, mode, moderator: mode === "sealed" ? mod || null : null, tamper, forgedText }));
+              disabled={s.chain.height === null || Boolean(s.busy[me]) || (tamper !== "forged" && chosen.length === 0)}
+              onClick={async () => {
+                setLast(null);
+                const r = await attemptAsync(() => s.report({ reporter: me, messageIds: chosen, mode, moderator: mode === "sealed" ? mod || null : null, tamper, forgedText }));
                 if (r) setLast(r);
               }}
             >
-              Submit report
+              {s.busy[me] ? "Asking the chain…" : "Submit report"}
             </Button>
-            {last && <Verdict ok={last.ok}>{last.ok ? `Recorded at block ${last.block.toLocaleString()}: ${last.reason}.` : `Refused: ${last.reason}.`}</Verdict>}
+            {last && (
+              <Verdict ok={last.ok}>
+                {last.ok ? `Recorded: ${last.reason}.` : `Refused by LueReports: ${last.reason}.`}
+                {last.tx && (
+                  <div className="mt-1">
+                    <TxLink hash={last.tx} label="View the transaction" />
+                  </div>
+                )}
+              </Verdict>
+            )}
+            <div className="text-xs text-muted-foreground">The report is first run against the deployed contract. If it passes, {me || "the reporter"} signs and sends it; if not, you see the contract's refusal.</div>
           </CardContent>
         </Card>
       </div>
