@@ -1,0 +1,111 @@
+{
+  "ranAt": "2026-11-29T11:57:24.199Z",
+  "machine": "Apple M5, 10 cores, Node v26.12.1",
+  "runs": 30,
+  "client": [
+    {
+      "step": "make an identity (ML-DSA-87 + ML-KEM-1024 + X25519 keys)",
+      "medianMs": 2.57,
+      "p90Ms": 2.82
+    },
+    {
+      "step": "make an epoch key and bind it with the long-term key",
+      "medianMs": 11.54,
+      "p90Ms": 20.94
+    },
+    {
+      "step": "frank one message (commit, seal, sign)",
+      "medianMs": 8.28,
+      "p90Ms": 18.79
+    },
+    {
+      "step": "seal it for delivery to the recipient",
+      "medianMs": 1.4,
+      "p90Ms": 1.46
+    },
+    {
+      "step": "recipient opens the delivery",
+      "medianMs": 1.24,
+      "p90Ms": 1.36
+    },
+    {
+      "step": "recipient opens and checks the message (2 signature checks)",
+      "medianMs": 5.96,
+      "p90Ms": 6.45
+    },
+    {
+      "step": "check a 3-message report (what the contract checks)",
+      "medianMs": 14.3,
+      "p90Ms": 14.87
+    },
+    {
+      "step": "seal a 3-message report to the moderator",
+      "medianMs": 1.26,
+      "p90Ms": 1.36
+    },
+    {
+      "step": "moderator opens a sealed 3-message report",
+      "medianMs": 1.11,
+      "p90Ms": 1.22
+    }
+  ],
+  "sizes": {
+    "text": 17,
+    "envelope": 1769,
+    "signature": 4627,
+    "epochPublicKey": 2592,
+    "binding": 4627,
+    "delivery": 8250,
+    "sealedReport3": 2024
+  },
+  "chain": [
+    {
+      "messages": 1,
+      "textBytes": 20,
+      "publicGas": 395516,
+      "sealedGas": 455957,
+      "sealedBytes": 1824
+    },
+    {
+      "messages": 2,
+      "textBytes": 20,
+      "publicGas": 566199,
+      "sealedGas": 624929,
+      "sealedBytes": 1927
+    },
+    {
+      "messages": 3,
+      "textBytes": 20,
+      "publicGas": 737551,
+      "sealedGas": 794150,
+      "sealedBytes": 2030
+    },
+    {
+      "messages": 5,
+      "textBytes": 20,
+      "publicGas": 1093980,
+      "sealedGas": 1167800,
+      "sealedBytes": 2236
+    },
+    {
+      "messages": 8,
+      "textBytes": 20,
+      "publicGas": 1672230,
+      "sealedGas": 1749070,
+      "sealedBytes": 2545
+    },
+    {
+      "messages": 1,
+      "textBytes": 500,
+      "publicGas": 407589,
+      "sealedGas": 467741,
+      "sealedBytes": 2304
+    }
+  ],
+  "epoch": {
+    "epochId": 4,
+    "hash": "0x54ff4b98578c6809cec755e5b1f2f054f9c3221f74b1af10548ecda205aa2b58",
+    "block": 10967802,
+    "gasUsed": 336756
+  }
+}

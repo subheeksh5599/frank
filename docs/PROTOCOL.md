@@ -90,6 +90,8 @@ The reporter seals `[(k_f, m), …]` to the moderator's registered key with Qore
 
 ## Costs, measured on the testnet
 
+Full tables, including reports of 1 to 8 messages and browser timings: [BENCHMARKS.md](BENCHMARKS.md). Threat model: [SECURITY.md](../SECURITY.md).
+
 | Transaction | Gas used |
 |---|---|
 | Deploy `FrankEpochs` / `FrankReports` | 734,110 / 1,093,154 |

@@ -8,6 +8,7 @@
     "window": "node account.mjs open",
     "deploy": "node deploy.mjs",
     "e2e": "tsx e2e.ts",
+    "bench": "tsx bench.ts && python3 render_bench.py",
     "probe": "node probe.mjs",
     "verify": "node verify.mjs"
   },

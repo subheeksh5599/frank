@@ -13,6 +13,8 @@
 [![Protocol](https://img.shields.io/badge/read-the%20protocol-2563eb)](docs/PROTOCOL.md)
 [![Pitch](https://img.shields.io/badge/read-the%20pitch-2563eb)](docs/PITCH.md)
 [![Evidence](https://img.shields.io/badge/check-the%20evidence-2563eb)](docs/EVIDENCE.md)
+[![Security](https://img.shields.io/badge/read-the%20threat%20model-2563eb)](SECURITY.md)
+[![Benchmarks](https://img.shields.io/badge/see-the%20benchmarks-2563eb)](docs/BENCHMARKS.md)
 [![Run it](https://img.shields.io/badge/run-it-24292f)](#-run-it)
 
 </div>
@@ -117,7 +119,7 @@ refusal drill: forgery with the published seed     ReportedAfterExpiry(10966696)
 - **Not a new mechanism.** Message franking has existed since 2016, and the research behind it is credited in [docs/EVIDENCE.md](docs/EVIDENCE.md#prior-work). What Frank adds is the post-quantum construction, a contract as the verifier, and deniability enforced by the chain's block height.
 - **Not a messenger.** Frank is the reporting layer for sealed messages. The web app is a minimal client to show it working.
 - **Not metadata-private.** Messages travel through `FrankMailbox` sealed to their recipient, so the chain shows who wrote to whom and when, never what.
-- **Not permanent proof.** Proof lasts as long as the epoch, by design.
+- **Not deniable during the window.** While an epoch is open, a message convinces anyone the recipient shows it to, not only a moderator. After expiry the contract refuses reports, and once the sender publishes the seed the old signature proves nothing. A public report stays on chain for good, which is why sealed is the default. Details: [SECURITY.md](SECURITY.md#deniability-plainly).
 
 ## The problem I set out to solve
 
@@ -260,12 +262,14 @@ Every row has a Foundry test in `contracts/test/Frank.t.sol`, a reference test, 
 
 | File | What it holds |
 |---|---|
+| [SECURITY.md](SECURITY.md) | Threat model: who can cheat, each guarantee mapped to the contract check and test, deniability limits, what is out of scope |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Sizes, browser timings, and gas for every transaction and for reports of 1 to 8 messages |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Byte formats, the checks, guarantees mapped to tests, costs |
 | [docs/PITCH.md](docs/PITCH.md) | Problem, mechanism, demo beats, self-estimate, day-one checks |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | Prior work, QoreChain facts with sources, field scan |
 | [experiments/README.md](experiments/README.md) | The reference tests and their output |
 | [web/README.md](web/README.md) | The console, the drip and credits |
-| [`chain/`](chain) | Deployment record, live run record, scripts |
+| [`chain/`](chain) | Deployment record, live run and benchmark records, scripts |
 
 ## License
 

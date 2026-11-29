@@ -20,6 +20,7 @@ export default function ReportPage() {
   const [tamper, setTamper] = useState<Tamper>("none");
   const [forgedText, setForgedText] = useState("");
   const [last, setLast] = useState<StoredReport | null>(null);
+  const [publishOk, setPublishOk] = useState(false);
 
   const me = reporter || names.find((n) => s.messages.some((m) => m.to === n)) || names[0] || "";
   // What the reporter can report is what reached them on chain, exactly as delivered.
@@ -169,6 +170,19 @@ export default function ReportPage() {
                 value={mode}
               />
             </div>
+            {mode === "public" && (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+                <div>
+                  A public report writes the texts into a chain event for good. While {from || "the sender"}&apos;s epoch is open, anyone can check them
+                  against {from || "the sender"}&apos;s key, not only a moderator. The seed published after expiry makes old messages deniable; it does not
+                  remove this record.
+                </div>
+                <label className="mt-2 flex items-center gap-2">
+                  <input checked={publishOk} onChange={(e) => setPublishOk(e.target.checked)} type="checkbox" />
+                  Publish these texts permanently
+                </label>
+              </div>
+            )}
             {mode === "sealed" && (
               <div>
                 <FieldLabel>Moderator</FieldLabel>
@@ -182,7 +196,7 @@ export default function ReportPage() {
             </div>
             {tamper === "forged" && <Input aria-label="Forged text" onChange={(e) => setForgedText(e.target.value)} placeholder={`${from || "alice"} never wrote this.`} value={forgedText} />}
             <Button
-              disabled={s.chain.height === null || Boolean(s.busy[me]) || (tamper !== "forged" && chosen.length === 0)}
+              disabled={s.chain.height === null || Boolean(s.busy[me]) || (mode === "public" && !publishOk) || (tamper !== "forged" && chosen.length === 0)}
               onClick={async () => {
                 setLast(null);
                 const r = await attemptAsync(() => s.report({ reporter: me, messageIds: chosen, mode, moderator: mode === "sealed" ? mod || null : null, tamper, forgedText }));
