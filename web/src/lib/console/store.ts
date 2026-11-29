@@ -99,6 +99,8 @@ export const fromStoredPost = (p: StoredPost): L.Post => ({
 
 const accounts = new Map<string, C.ChainAccount>();
 const identities = new Map<string, L.Identity>();
+/** Seeds this session already tried to publish automatically. */
+const seedTried = new Set<string>();
 
 async function derive(stored: StoredIdentity): Promise<void> {
   if (identities.has(stored.name) && accounts.get(stored.name)?.key === stored.key) return;
@@ -177,6 +179,10 @@ type State = Persisted & {
   quickStart: () => Promise<void>;
   registerEpoch: (owner: string, blocks: number) => Promise<StoredEpoch>;
   publishSeed: (owner: string, epochId: number) => Promise<void>;
+  /** Epochs held here that have closed and whose seed is not yet on chain. */
+  dueSeeds: () => StoredEpoch[];
+  /** Publishes every due seed once per session; failures stay listed as due. */
+  publishDueSeeds: () => Promise<void>;
   send: (args: { from: string; to: string; text: string; dishonestText?: string }) => Promise<StoredMessage>;
   /** Messages a recipient can report: the ones found on chain and opened, with the post exactly as delivered. */
   reportable: (name: string) => StoredMessage[];
@@ -484,6 +490,25 @@ export const useConsole = create<State>((set, get) => {
           { kind: "seed", ok: true, text: `${owner}: seed of epoch ${epochId} published on chain at block ${r.block.toLocaleString()}; anyone can now sign in that epoch`, tx: r.hash },
         );
       }),
+
+    dueSeeds: () => {
+      const h = get().chain.height;
+      if (h === null) return [];
+      return get().epochs.filter((e) => !e.published && h > e.expiresAt && get().identities.some((i) => i.name === e.owner));
+    },
+
+    publishDueSeeds: async () => {
+      for (const e of get().dueSeeds()) {
+        const k = `${e.owner}/${e.epochId}`;
+        if (seedTried.has(k) || get().busy[e.owner]) continue;
+        seedTried.add(k);
+        try {
+          await get().publishSeed(e.owner, e.epochId);
+        } catch (err) {
+          note({ kind: "seed", ok: false, text: `${e.owner}: could not publish the seed of epoch ${e.epochId} automatically (${(err as Error).message}). Publish it from the Keys page.` });
+        }
+      }
+    },
 
     send: async ({ from, to, text, dishonestText }) => {
       if (!text.trim()) throw new Error("Write a message first.");
