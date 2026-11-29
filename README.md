@@ -185,7 +185,7 @@ Encryption that nobody else can read is also encryption nobody else can check. R
 | `FrankMailbox` | Solidity | Delivers each message sealed to its recipient; holds X25519 keys for the hybrid seal |
 | Console | TypeScript, Next.js | Accounts, send, open, report and moderate, with all sealing and signing in the browser |
 | Drip | Next.js route | Funds new console accounts with test QOR from a key held only in the server's environment |
-| `chain/` | Node | Deploy, account setup, the live end-to-end run and the bytecode check |
+| `chain/` | Node | Deploy, account setup, the live end-to-end run, benchmarks and the bytecode check |
 
 ## Architecture
 
@@ -266,7 +266,7 @@ Exact byte formats: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 | Old messages stop counting | `FrankReports` window, `FrankEpochs` seed | `a report filed after the epoch expired is refused`, `once the epoch key seed is published, anyone can forge a frank that verifies cryptographically` |
 | Sealed reports are readable only by the moderator | QoreSeal to the moderator's key | `a sealed report opens only for the moderator, who can verify it` |
 
-Every row has a Foundry test in `contracts/test/Frank.t.sol`, a reference test, and a live refusal in [docs/EVIDENCE.md](docs/EVIDENCE.md#refused-by-the-contract).
+Every row has a Foundry test in `contracts/test/Frank.t.sol`, a reference test, and a live refusal in [docs/EVIDENCE.md](docs/EVIDENCE.md#refused-by-the-contract). [SECURITY.md](SECURITY.md#guarantees) maps all eleven guarantees to the contract error and the Foundry test names.
 
 ## Attack → test
 
@@ -345,7 +345,7 @@ A report is filed once per abusive conversation, not per message, and the time a
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Sizes, browser timings, and gas for every transaction and for reports of 1 to 8 messages |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Byte formats, the checks, guarantees mapped to tests, costs |
 | [docs/PITCH.md](docs/PITCH.md) | Problem, mechanism, demo beats, self-estimate, day-one checks |
-| [docs/EVIDENCE.md](docs/EVIDENCE.md) | Prior work, QoreChain facts with sources, field scan |
+| [docs/EVIDENCE.md](docs/EVIDENCE.md) | Prior work, QoreChain facts with sources, the live run, field scan |
 | [experiments/README.md](experiments/README.md) | The reference tests and their output |
 | [web/README.md](web/README.md) | The console, the drip and credits |
 | [`chain/`](chain) | Deployment record, live run and benchmark records, scripts |
