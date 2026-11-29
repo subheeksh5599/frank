@@ -1,0 +1,185 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Button } from "@/components/console/ui/button";
+import { Input } from "@/components/console/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
+import { Badge } from "@/components/console/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
+import { FieldLabel, NeedsSetup, Pick, Verdict, attempt } from "@/components/console/bits";
+import { TAMPERS, useConsole, type ReportMode, type StoredReport, type Tamper } from "@/lib/console/store";
+
+export default function ReportPage() {
+  const s = useConsole();
+  const names = s.identities.map((i) => i.name);
+  const [reporter, setReporter] = useState("");
+  const [sender, setSender] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [mode, setMode] = useState<ReportMode>("sealed");
+  const [moderator, setModerator] = useState("");
+  const [tamper, setTamper] = useState<Tamper>("none");
+  const [forgedText, setForgedText] = useState("");
+  const [last, setLast] = useState<StoredReport | null>(null);
+
+  const me = reporter || names.find((n) => s.messages.some((m) => m.to === n)) || names[0] || "";
+  const senders = [...new Set(s.messages.filter((m) => m.to === me).map((m) => m.from))];
+  const from = sender && senders.includes(sender) ? sender : (senders[0] ?? "");
+  const thread = useMemo(() => s.messages.filter((m) => m.to === me && m.from === from), [s.messages, me, from]);
+  const mods = names.filter((n) => n !== me && n !== from);
+  const mod = moderator && mods.includes(moderator) ? moderator : (mods.find((n) => n === "moderator") ?? mods[0] ?? "");
+  const chosen = thread.filter((m) => picked.includes(m.id)).map((m) => m.id);
+  const hint = TAMPERS.find((t) => t.value === tamper)?.hint;
+
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  return (
+    <NeedsSetup>
+      <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[1fr_380px]">
+        <div className="grid h-fit gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Messages to report</CardTitle>
+              <CardDescription>Pick consecutive messages from one sender. They are submitted in the order shown.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <FieldLabel>Reporter (recipient)</FieldLabel>
+                  <Pick
+                    label="Reporter"
+                    onChange={(v) => {
+                      setReporter(v);
+                      setPicked([]);
+                    }}
+                    options={names}
+                    value={me}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Sender</FieldLabel>
+                  <Pick
+                    label="Sender"
+                    onChange={(v) => {
+                      setSender(v);
+                      setPicked([]);
+                    }}
+                    options={senders}
+                    placeholder="No messages received"
+                    value={from}
+                  />
+                </div>
+              </div>
+              <div className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border">
+                {thread.length === 0 && <div className="p-4 text-sm text-muted-foreground">{me} has no messages{from ? ` from ${from}` : ""}.</div>}
+                {thread.map((m, i) => {
+                  const opened = s.openMessage(m);
+                  return (
+                    <label className="flex cursor-pointer items-start gap-3 border-b p-3 last:border-b-0 hover:bg-muted/40" key={m.id}>
+                      <input checked={picked.includes(m.id)} className="mt-1 accent-[var(--primary)]" onChange={() => toggle(m.id)} type="checkbox" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span>#{i + 1}</span>
+                          <span className="num">block {m.sentAt.toLocaleString()}</span>
+                          <span>epoch {m.post.epochId}</span>
+                        </div>
+                        {opened.ok ? <div className="truncate">{opened.text}</div> : <div className="text-sm text-destructive">Does not open: {opened.reason}</div>}
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Reports filed</CardTitle>
+              <CardDescription>Each verdict comes from the same checks the reports contract runs, against the live block height.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="max-h-96 overflow-y-auto overscroll-contain">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Verdict</TableHead>
+                      <TableHead>Reporter → sender</TableHead>
+                      <TableHead>Kind</TableHead>
+                      <TableHead>Attempt</TableHead>
+                      <TableHead className="text-right">Block</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {s.reports.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell className="max-w-72 whitespace-normal">
+                          <Badge variant={r.ok ? "secondary" : "destructive"}>{r.ok ? "recorded" : "refused"}</Badge>
+                          <div className="mt-1 text-xs text-muted-foreground">{r.reason}</div>
+                        </TableCell>
+                        <TableCell>
+                          {r.reporter} → {r.sender}
+                        </TableCell>
+                        <TableCell>{r.mode === "sealed" ? `sealed to ${r.moderator}` : "public"}</TableCell>
+                        <TableCell className="text-xs">{TAMPERS.find((t) => t.value === r.tamper)?.label}</TableCell>
+                        <TableCell className="num text-right text-xs">{r.block.toLocaleString()}</TableCell>
+                      </TableRow>
+                    ))}
+                    {s.reports.length === 0 && (
+                      <TableRow>
+                        <TableCell className="text-muted-foreground" colSpan={5}>
+                          No reports yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="h-fit lg:sticky lg:top-4">
+          <CardHeader>
+            <CardTitle>File the report</CardTitle>
+            <CardDescription>{chosen.length} message{chosen.length === 1 ? "" : "s"} selected</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <div>
+              <FieldLabel>Mode</FieldLabel>
+              <Pick
+                label="Mode"
+                onChange={(v) => setMode(v as ReportMode)}
+                options={[
+                  { value: "sealed", label: "Sealed to a moderator" },
+                  { value: "public", label: "Public (text goes on chain)" },
+                ]}
+                value={mode}
+              />
+            </div>
+            {mode === "sealed" && (
+              <div>
+                <FieldLabel>Moderator</FieldLabel>
+                <Pick label="Moderator" onChange={setModerator} options={mods} placeholder="Make a third identity" value={mod} />
+              </div>
+            )}
+            <div>
+              <FieldLabel>What you submit</FieldLabel>
+              <Pick label="What you submit" onChange={(v) => setTamper(v as Tamper)} options={TAMPERS.map((t) => ({ value: t.value, label: t.label }))} value={tamper} />
+              <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
+            </div>
+            {tamper === "forged" && <Input aria-label="Forged text" onChange={(e) => setForgedText(e.target.value)} placeholder={`${from || "alice"} never wrote this.`} value={forgedText} />}
+            <Button
+              disabled={s.chain.height === null || (tamper !== "forged" && chosen.length === 0)}
+              onClick={() => {
+                const r = attempt(() => s.report({ reporter: me, messageIds: chosen, mode, moderator: mode === "sealed" ? mod || null : null, tamper, forgedText }));
+                if (r) setLast(r);
+              }}
+            >
+              Submit report
+            </Button>
+            {last && <Verdict ok={last.ok}>{last.ok ? `Recorded at block ${last.block.toLocaleString()}: ${last.reason}.` : `Refused: ${last.reason}.`}</Verdict>}
+          </CardContent>
+        </Card>
+      </div>
+    </NeedsSetup>
+  );
+}

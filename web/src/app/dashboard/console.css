@@ -1,0 +1,96 @@
+@import "tailwindcss" source(none);
+@source "../../components/console";
+@source "./";
+@import "tw-animate-css";
+@import "./shadcn-variants.css";
+
+/* The console is dark only, like the landing's part cards, so portals (menus, toasts) match. */
+@custom-variant dark (&);
+
+@font-face { src: url(/fonts/PPNeueMontreal-400.woff2); font-weight: 400; font-display: swap; font-family: PPNeueMontreal; }
+@font-face { src: url(/fonts/PPNeueMontreal-500.woff2); font-weight: 500; font-display: swap; font-family: PPNeueMontreal; }
+@font-face { src: url(/fonts/EBGaramond-400.woff2); font-weight: 400; font-display: swap; font-family: EBGaramond; }
+
+@theme inline {
+  --font-sans: PPNeueMontreal, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: EBGaramond, ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* Colours taken from the landing's dark cards: near-black ground, glass panels, the cap-bar blue. */
+:root {
+  --radius: 0.75rem;
+  --background: #07080b;
+  --foreground: #f2f3f5;
+  --card: #0f1116;
+  --card-foreground: #f2f3f5;
+  --popover: #13161c;
+  --popover-foreground: #f2f3f5;
+  --primary: #8db8ff;
+  --primary-foreground: #07080b;
+  --secondary: #1a1d24;
+  --secondary-foreground: #f2f3f5;
+  --muted: #161920;
+  --muted-foreground: #8b919c;
+  --accent: #1c2230;
+  --accent-foreground: #cfe0ff;
+  --destructive: #ff7a7a;
+  --success: #7ee0a8;
+  --warning: #f2c46d;
+  --border: #22262e;
+  --input: #272c35;
+  --ring: #8db8ff;
+  --sidebar: #0a0b0f;
+  --sidebar-foreground: #e6e8eb;
+  --sidebar-primary: #8db8ff;
+  --sidebar-primary-foreground: #07080b;
+  --sidebar-accent: #161a22;
+  --sidebar-accent-foreground: #f2f3f5;
+  --sidebar-border: #1b1e25;
+  --sidebar-ring: #8db8ff;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-sans; }
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
