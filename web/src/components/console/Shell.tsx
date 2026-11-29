@@ -41,7 +41,7 @@ function ChainBadge() {
   return (
     <Badge className="gap-1.5" variant="outline">
       <span className="size-1.5 rounded-full bg-success" />
-      <span className="num">{chain.chainId}</span>
+      <span className="num hidden sm:inline">{chain.chainId}</span>
       <span className="text-muted-foreground">block</span>
       <span className="num">{chain.height.toLocaleString()}</span>
     </Badge>
