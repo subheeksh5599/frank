@@ -348,6 +348,7 @@ A report is filed once per abusive conversation, not per message, and the time a
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | Prior work, QoreChain facts with sources, the live run, field scan |
 | [experiments/README.md](experiments/README.md) | The reference tests and their output |
 | [web/README.md](web/README.md) | The console, the drip and credits |
+| [AI_USAGE.md](AI_USAGE.md) | What the AI built, what I did, and how the AI's work was checked |
 | [`chain/`](chain) | Deployment record, live run and benchmark records, scripts |
 
 ## License
