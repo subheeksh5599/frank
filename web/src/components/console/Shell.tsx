@@ -55,6 +55,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
   const refreshAccounts = useConsole((s) => s.refreshAccounts);
   const refreshReports = useConsole((s) => s.refreshReports);
+  const publishDueSeeds = useConsole((s) => s.publishDueSeeds);
 
   useEffect(() => {
     void hydrate();
@@ -66,10 +67,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       if (++tick % 3 === 0) {
         void refreshAccounts();
         void refreshReports();
+        // Deniability after expiry needs the seed on chain, so publish it as soon as an epoch closes.
+        void publishDueSeeds();
       }
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [hydrate, refreshChain, refreshAccounts, refreshReports]);
+  }, [hydrate, refreshChain, refreshAccounts, refreshReports, publishDueSeeds]);
 
   const current = NAV.find((n) => (n.href === "/dashboard" ? pathname === "/dashboard" || pathname === "/dashboard/" : pathname.startsWith(n.href)));
 
