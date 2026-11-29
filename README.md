@@ -7,6 +7,7 @@
 ![Status](https://img.shields.io/badge/status-live%20on%20QoreChain%20testnet-2ecc71)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Tests](https://img.shields.io/badge/tests-68%20passing-2ecc71)
+[![CI](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml)
 ![Stack](https://img.shields.io/badge/QoreSeal%20hybrid%20%C2%B7%20ML--DSA--87%20%C2%B7%20Solidity-14151a)
 
 [![Live](https://img.shields.io/badge/try%20it-frank--indol--one.vercel.app-000000)](https://frank-indol-one.vercel.app/dashboard)
