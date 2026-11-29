@@ -61,6 +61,12 @@ export async function POST(req: Request) {
   try {
     const t = await treasuryAccount();
     if ((await balance(address)) >= FULL_ENOUGH) return NextResponse.json({ error: "This account already has enough QOR." }, { status: 409 });
+    if ((await balance(t.cosmos)) < DRIP_UQOR + 200_000n) {
+      return NextResponse.json(
+        { error: `The console's drip is empty. Claim test QOR at https://dashboard.qorechain.io/faucet for ${address} (sign-in needed), then press Get ready again.`, empty: true },
+        { status: 503 },
+      );
+    }
     recent.set(address, now);
     hourly.push(now);
     const run = queue.then(() => sendQor(t, address, DRIP_UQOR));
