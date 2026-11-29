@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/featured.png" alt="Frank: prove what a sealed message said" width="820">
+
 # FRANK
 
 ### Prove what a sealed message said. On chain, post-quantum, and only while it matters.
