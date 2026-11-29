@@ -1,10 +1,10 @@
 # Experiments
 
-Day-one checks for Frank, with their real output. Nothing here touches the chain yet.
+Day-one checks for Frank, with their real output. Nothing here touches the chain; the live run is `chain/e2e.ts`.
 
 ## 01 · Franking, off chain
 
-`01-franking/frank.mjs` is the reference implementation of [the protocol](../docs/PROTOCOL.md): QoreSeal hybrid envelopes from `@qorechain/qoreseal` 0.1.0, ML-DSA-87 from `@noble/post-quantum`, SHA-256 from `@noble/hashes`. `verifyReport` is what the `FrankReports` contract will check. `01-franking/frank.test.mjs` runs every honest and dishonest case.
+`01-franking/frank.mjs` is the reference implementation of [the protocol](../docs/PROTOCOL.md): QoreSeal hybrid envelopes from `@qorechain/qoreseal` 0.1.0, ML-DSA-87 from `@noble/post-quantum`, SHA-256 from `@noble/hashes`. `verifyReport` mirrors what the deployed `FrankReports` contract checks. `01-franking/frank.test.mjs` runs every honest and dishonest case.
 
 ```
 $ cd experiments && npm install && npm test
