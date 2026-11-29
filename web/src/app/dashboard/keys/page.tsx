@@ -210,7 +210,7 @@ export default function KeysPage() {
           <CardTitle>Epochs</CardTitle>
           <CardDescription>
             Registered on FrankEpochs. A seed can only be published after the epoch closes; once published, anyone could sign in that epoch, so old messages prove
-            nothing. While this console is open it publishes each seed by itself within about 20 seconds of the epoch closing.
+            nothing. While this console is open it publishes each seed by itself within about half a minute of the epoch closing.
           </CardDescription>
           {s.dueSeeds().length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
