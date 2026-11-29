@@ -281,14 +281,28 @@ Every row has a Foundry test in `contracts/test/Frank.t.sol`, a reference test, 
 | Someone digs up a leaked message from last year | Epoch expired, seed published, worthless as proof |
 | Messages recorded today, broken by a quantum computer later | ML-KEM-1024 + X25519 for content, ML-DSA-87 for signatures |
 
-## What is left
+## What it costs
+
+Measured on the testnet; full tables in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+| Item | Figure |
+|---|---|
+| “Pay me by Friday.” as a sealed envelope | 1,769 bytes (17 bytes of text) |
+| ML-DSA-87 signature | 4,627 bytes |
+| Delivery on `FrankMailbox` | 8.2 KB, 229,363 to 246,379 gas |
+| Report of three messages | 754,381 gas public, 793,910 gas sealed |
+| Each extra message in a report | about 170,000 gas |
+| Frank, seal and sign one message in the browser | 8.3 ms median (Apple M5) |
+
+A report is filed once per abusive conversation, not per message, and the time a person waits is the chain's block time, not the cryptography.
+
+## Out of scope for v0
 
 | Item | Status |
 |---|---|
-| Video, under three minutes | Not recorded |
-| Source tracing for forwarded messages | Out of scope for v0 |
-| Group chats, attachments, several devices per person | Out of scope for v0 |
-| Recording a moderator's decision and enforcing it | Out of scope for v0; the contract records that a report passed its checks |
+| Source tracing for forwarded messages | Not built |
+| Group chats, attachments, several devices per person | Not built |
+| Recording a moderator's decision and enforcing it | Not built; the contract records that a report passed its checks |
 | Audit | Not done |
 
 ## Limitations
