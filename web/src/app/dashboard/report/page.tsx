@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/console/ui/button";
 import { Input } from "@/components/console/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
@@ -22,9 +22,16 @@ export default function ReportPage() {
   const [last, setLast] = useState<StoredReport | null>(null);
 
   const me = reporter || names.find((n) => s.messages.some((m) => m.to === n)) || names[0] || "";
-  const senders = [...new Set(s.messages.filter((m) => m.to === me).map((m) => m.from))];
+  // What the reporter can report is what reached them on chain, exactly as delivered.
+  const inbox = s.inboxes[me];
+  useEffect(() => {
+    if (me) void s.loadInbox(me).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
+  const received = useMemo(() => (inbox ? s.reportable(me) : []), [inbox, me, s]);
+  const senders = [...new Set(received.map((m) => m.from))];
   const from = sender && senders.includes(sender) ? sender : (senders[0] ?? "");
-  const thread = useMemo(() => s.messages.filter((m) => m.to === me && m.from === from), [s.messages, me, from]);
+  const thread = useMemo(() => received.filter((m) => m.from === from), [received, from]);
   const mods = names.filter((n) => n !== me && n !== from);
   const mod = moderator && mods.includes(moderator) ? moderator : (mods.find((n) => n === "moderator") ?? mods[0] ?? "");
   const chosen = thread.filter((m) => picked.includes(m.id)).map((m) => m.id);
@@ -70,7 +77,8 @@ export default function ReportPage() {
                 </div>
               </div>
               <div className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border">
-                {thread.length === 0 && <div className="p-4 text-sm text-muted-foreground">{me} has no messages{from ? ` from ${from}` : ""}.</div>}
+                {inbox === undefined && <div className="p-4 text-sm text-muted-foreground">Reading {me}&apos;s deliveries from the chain…</div>}
+                {inbox !== undefined && thread.length === 0 && <div className="p-4 text-sm text-muted-foreground">{me} has no messages delivered on chain{from ? ` from ${from}` : ""}.</div>}
                 {thread.map((m, i) => {
                   const opened = s.openMessage(m);
                   return (
@@ -94,7 +102,7 @@ export default function ReportPage() {
           <Card>
             <CardHeader>
               <CardTitle>Reports filed</CardTitle>
-              <CardDescription>Every verdict is LueReports' own, on the live testnet. Accepted reports are mined; a refusal is the contract's revert from an eth_call, so it costs nothing.</CardDescription>
+              <CardDescription>Every verdict is FrankReports' own, on the live testnet. Accepted reports are mined; a refusal is the contract's revert from an eth_call, so it costs nothing.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="max-h-96 overflow-y-auto overscroll-contain">
@@ -185,7 +193,7 @@ export default function ReportPage() {
             </Button>
             {last && (
               <Verdict ok={last.ok}>
-                {last.ok ? `Recorded: ${last.reason}.` : `Refused by LueReports: ${last.reason}.`}
+                {last.ok ? `Recorded: ${last.reason}.` : `Refused by FrankReports: ${last.reason}.`}
                 {last.tx && (
                   <div className="mt-1">
                     <TxLink hash={last.tx} label="View the transaction" />

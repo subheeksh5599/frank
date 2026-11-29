@@ -2,7 +2,7 @@
 // The browser build of the protocol must reach the same verdicts as the reference in experiments/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as L from "../src/lib/lue/protocol.ts";
+import * as L from "../src/lib/frank/protocol.ts";
 
 const alice = L.newIdentity("alice");
 const bob = L.newIdentity("bob");
@@ -83,4 +83,13 @@ test("an identity is its account, padded to 32 bytes", () => {
   assert.ok(alice.id.slice(0, 12).every((x) => x === 0));
   assert.equal(L.addressOf(alice.id), alice.address);
   assert.equal(t0.post.sig.length, L.SIZES.mldsaSig);
+});
+
+test("a post round-trips through a sealed delivery, and only its recipient can open it", () => {
+  const sealed = L.sealDelivery(t0.post, { mlkemPublicKey: bob.seal.mlkemPublicKey, x25519PublicKey: bob.seal.x25519PublicKey });
+  const back = L.openDelivery(sealed, bob);
+  assert.ok(L.eq(L.postHash(back), L.postHash(t0.post)));
+  assert.ok(L.eq(back.sig, t0.post.sig));
+  assert.equal(L.open(back, bob, epochOf, alice.signPub).text, texts[0]);
+  assert.throws(() => L.openDelivery(sealed, carol));
 });

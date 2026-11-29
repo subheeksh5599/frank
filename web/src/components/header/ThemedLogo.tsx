@@ -25,7 +25,7 @@ export function ThemedLogo() {
         {THEMES.map((theme) => (
           <div className="overlay" data-theme={theme} key={theme} style={{ opacity: 0 }}>
             <div className="overlay header-logo-overlay blur-[1px]" />
-            <Image alt="Lue" className="absolute inset-0" height={64} src={`/assets/header/${theme}-logo.avif`} width={64} />
+            <Image alt="Frank" className="absolute inset-0" height={64} src={`/assets/header/${theme}-logo.avif`} width={64} />
           </div>
         ))}
       </div>

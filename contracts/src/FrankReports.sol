@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {LuePQC} from "./LuePQC.sol";
-import {LueEpochs} from "./LueEpochs.sol";
+import {FrankPQC} from "./FrankPQC.sol";
+import {FrankEpochs} from "./FrankEpochs.sol";
 
 /// Reports of franked messages. A report is a run of consecutive messages from one
 /// sender, in one epoch, to the account filing it. For every message the contract
 /// checks the epoch window, the epoch key, the sender's ML-DSA-87 signature (with
 /// `pqcVerify`) and the conversation order; a public report also checks the
 /// commitment against the revealed text.
-contract LueReports {
-    bytes internal constant TAG_COMMIT = "lue-frank-v1/commit";
-    bytes internal constant TAG_SIGN = "lue-frank-v1/sign";
+contract FrankReports {
+    bytes internal constant TAG_COMMIT = "frank-v1/commit";
+    bytes internal constant TAG_SIGN = "frank-v1/sign";
 
-    LueEpochs public immutable epochs;
+    FrankEpochs public immutable epochs;
 
     /// What travels with a message, minus the envelope itself (only its hash is signed).
     struct Post {
@@ -58,7 +58,7 @@ contract LueReports {
     error OutOfOrder(uint256 index);
     error NoModerator();
 
-    constructor(LueEpochs epochs_) {
+    constructor(FrankEpochs epochs_) {
         epochs = epochs_;
     }
 
@@ -99,13 +99,13 @@ contract LueReports {
 
     function _check(address sender, uint32 epochId, bytes calldata epochPub, Post[] calldata posts) internal view {
         if (posts.length == 0) revert EmptyReport();
-        LueEpochs.Epoch memory e = epochs.epochOf(sender, epochId);
+        FrankEpochs.Epoch memory e = epochs.epochOf(sender, epochId);
         if (e.pubHash == bytes32(0)) revert UnknownEpoch();
         if (keccak256(epochPub) != e.pubHash) revert WrongEpochKey();
         if (block.number > e.expiresAt) revert ReportedAfterExpiry(e.expiresAt);
-        bytes32 me = LuePQC.idOf(msg.sender);
+        bytes32 me = FrankPQC.idOf(msg.sender);
         for (uint256 i = 0; i < posts.length; i++) {
-            if (!LuePQC.VERIFY.pqcVerify(epochPub, posts[i].sig, signedBytes(posts[i], epochId))) revert SignatureInvalid(i);
+            if (!FrankPQC.VERIFY.pqcVerify(epochPub, posts[i].sig, signedBytes(posts[i], epochId))) revert SignatureInvalid(i);
             if (posts[i].recipient != me) revert NotTheRecipient(i);
             if (i > 0 && posts[i].prevHash != postHash(posts[i - 1])) revert OutOfOrder(i);
         }

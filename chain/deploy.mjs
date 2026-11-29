@@ -1,6 +1,9 @@
-// Deploys LueEpochs and LueReports to the QoreChain testnet from the deployer account
-// and writes chain/deployments.json. Needs a live EVM window (node account.mjs open).
-import { readFileSync, writeFileSync } from "node:fs";
+// Deploys the Frank contracts to the QoreChain testnet from the deployer account, merges
+// the result into chain/deployments.json and regenerates web/src/lib/frank/deployment.ts.
+// Needs a live EVM window (node account.mjs open).
+//   node deploy.mjs                    # FrankEpochs, FrankReports, FrankMailbox
+//   node deploy.mjs FrankMailbox       # only the named contracts
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, createWalletClient, defineChain, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { deployer } from "./account.mjs";
@@ -12,6 +15,8 @@ export const qorechainTestnet = defineChain({
   rpcUrls: { default: { http: ["https://evm-testnet.qore.host"] } },
 });
 
+const OUT = new URL("./deployments.json", import.meta.url);
+const NAMES = ["FrankEpochs", "FrankReports", "FrankMailbox"];
 const art = (name) => JSON.parse(readFileSync(new URL(`../contracts/out/${name}.sol/${name}.json`, import.meta.url)));
 const { privateKey } = await deployer();
 const account = privateKeyToAccount(privateKey);
@@ -29,13 +34,25 @@ async function deploy(name, args = []) {
   return { address: r.contractAddress, tx: hash, block: Number(r.blockNumber), gasUsed: Number(r.gasUsed) };
 }
 
-const epochs = await deploy("LueEpochs");
-const reports = await deploy("LueReports", [epochs.address]);
-const linked = await pub.readContract({ address: reports.address, abi: art("LueReports").abi, functionName: "epochs" });
-if (linked.toLowerCase() !== epochs.address.toLowerCase()) throw new Error("LueReports points at the wrong LueEpochs");
-const out = { network: "qorechain-diana", evmChainId: 9800, deployer: account.address, LueEpochs: epochs, LueReports: reports, deployedAt: new Date().toISOString() };
-writeFileSync(new URL("./deployments.json", import.meta.url), JSON.stringify(out, null, 2) + "\n");
-const ts = `// Written from chain/deployments.json by chain/deploy.mjs. The live Lue contracts on the QoreChain testnet.
+const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT)) : {};
+const out = { network: "qorechain-diana", evmChainId: 9800, deployer: account.address };
+for (const n of NAMES) if (prev[n]) out[n] = prev[n];
+const wanted = process.argv.slice(2).length ? process.argv.slice(2) : NAMES;
+for (const name of wanted) {
+  if (!NAMES.includes(name)) throw new Error(`unknown contract ${name}`);
+  if (name === "FrankReports") {
+    if (!out.FrankEpochs) throw new Error("Deploy FrankEpochs first");
+    out.FrankReports = await deploy("FrankReports", [out.FrankEpochs.address]);
+    const linked = await pub.readContract({ address: out.FrankReports.address, abi: art("FrankReports").abi, functionName: "epochs" });
+    if (linked.toLowerCase() !== out.FrankEpochs.address.toLowerCase()) throw new Error("FrankReports points at the wrong FrankEpochs");
+  } else {
+    out[name] = await deploy(name);
+  }
+}
+out.deployedAt = new Date().toISOString();
+writeFileSync(OUT, JSON.stringify(out, null, 2) + "\n");
+
+const ts = `// Written from chain/deployments.json by chain/deploy.mjs. The live Frank contracts on the QoreChain testnet.
 export const DEPLOYMENT = {
   network: "qorechain-diana",
   evmChainId: 9800,
@@ -43,9 +60,14 @@ export const DEPLOYMENT = {
   rest: "https://api-testnet.qore.host",
   rpc: "https://rpc-testnet.qore.host",
   explorer: "https://dashboard.qorechain.io/explorer",
-  LueEpochs: { address: "${epochs.address.toLowerCase()}", block: ${epochs.block} },
-  LueReports: { address: "${reports.address.toLowerCase()}", block: ${reports.block} },
+${NAMES.filter((n) => out[n]).map((n) => `  ${n}: { address: "${out[n].address.toLowerCase()}", block: ${out[n].block} },`).join("\n")}
 } as const;
 `;
-writeFileSync(new URL("../web/src/lib/lue/deployment.ts", import.meta.url), ts);
-console.log("wrote chain/deployments.json and web/src/lib/lue/deployment.ts (update EPOCHS_CONTRACT in experiments/01-franking/lue.mjs too)");
+writeFileSync(new URL("../web/src/lib/frank/deployment.ts", import.meta.url), ts);
+console.log("wrote chain/deployments.json and web/src/lib/frank/deployment.ts");
+if (wanted.includes("FrankEpochs")) {
+  const ref = new URL("../experiments/01-franking/frank.mjs", import.meta.url);
+  const src = readFileSync(ref, "utf8").replace(/EPOCHS_CONTRACT = Buffer\.from\('[0-9a-f]{40}'/, `EPOCHS_CONTRACT = Buffer.from('${out.FrankEpochs.address.slice(2).toLowerCase()}'`);
+  writeFileSync(ref, src);
+  console.log("updated EPOCHS_CONTRACT in experiments/01-franking/frank.mjs");
+}

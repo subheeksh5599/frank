@@ -80,12 +80,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton render={<a aria-label="Lue home page" href="/" />} size="lg">
+                <SidebarMenuButton render={<a aria-label="Frank home page" href="/" />} size="lg">
                   <svg className="size-8 shrink-0" fill="none" viewBox="0 0 48 48">
                     <path d={CRESCENT} fill="currentColor" fillOpacity="0.85" />
                   </svg>
                   <div className="grid leading-tight">
-                    <span className="font-serif text-lg">Lue</span>
+                    <span className="font-serif text-lg">Frank</span>
                     <span className="text-xs text-muted-foreground">Proof for sealed messages</span>
                   </div>
                 </SidebarMenuButton>

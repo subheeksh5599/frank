@@ -1,5 +1,5 @@
-// Lue franking protocol, browser build. Same rules and byte formats as
-// experiments/01-franking/lue.mjs (see docs/PROTOCOL.md); the console runs these
+// Frank franking protocol, browser build. Same rules and byte formats as
+// experiments/01-franking/frank.mjs (see docs/PROTOCOL.md); the console runs these
 // functions directly, so every verdict it shows is computed, not displayed.
 import * as qs from "@qorechain/qoreseal";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
@@ -7,13 +7,13 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { DEPLOYMENT } from "./deployment.ts";
 
 export const CHAIN_ID = "qorechain-diana";
-export const PURPOSE = "lue-message";
-const REPORT_PURPOSE = "lue-report";
+export const PURPOSE = "frank-message";
+const REPORT_PURPOSE = "frank-report";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const TAG_COMMIT = enc.encode("lue-frank-v1/commit");
-const TAG_SIGN = enc.encode("lue-frank-v1/sign");
-const TAG_BIND = enc.encode("lue-frank-v1/epoch");
+const TAG_COMMIT = enc.encode("frank-v1/commit");
+const TAG_SIGN = enc.encode("frank-v1/sign");
+const TAG_BIND = enc.encode("frank-v1/epoch");
 export const GENESIS = new Uint8Array(32);
 
 export type Bytes = Uint8Array;
@@ -77,9 +77,9 @@ export function newIdentity(name: string, signSeed: Bytes = random(32), sealSeed
 export type EpochRecord = { epochId: number; expiresAt: number; publicKey: Bytes; binding: Bytes; seed?: Bytes | undefined };
 export type Epoch = EpochRecord & { seed: Bytes; secretKey: Bytes };
 
-/** Exactly `LueEpochs.bindingMessage`: the tag, chain id, contract, owner, epoch id, expiry and key. */
+/** Exactly `FrankEpochs.bindingMessage`: the tag, chain id, contract, owner, epoch id, expiry and key. */
 export const bindingMessage = (ownerId: Bytes, epochId: number, expiresAt: number, publicKey: Bytes): Bytes =>
-  cat(TAG_BIND, u64(DEPLOYMENT.evmChainId), fromHex(DEPLOYMENT.LueEpochs.address.slice(2)), ownerId, u32(epochId), u64(expiresAt), publicKey);
+  cat(TAG_BIND, u64(DEPLOYMENT.evmChainId), fromHex(DEPLOYMENT.FrankEpochs.address.slice(2)), ownerId, u32(epochId), u64(expiresAt), publicKey);
 
 export function newEpoch(owner: Identity, epochId: number, expiresAt: number, seed: Bytes = random(32)): Epoch {
   const key = ml_dsa87.keygen(seed);
@@ -172,7 +172,7 @@ export function open(post: Post, recipient: Identity, epochOf: EpochLookup, owne
 
 export type ReportItem = { post: Post; kf: Bytes; text: string };
 
-/** Every check `LueReports` runs, in order. Throws `Refused` with the reason the contract would revert with. */
+/** Every check `FrankReports` runs, in order. Throws `Refused` with the reason the contract would revert with. */
 export function verifyReport(args: { items: ReportItem[]; epochOf: EpochLookup; ownerPub: Bytes; now: number }): number {
   const { items, epochOf, ownerPub, now } = args;
   if (items.length === 0) refuse("empty report");
@@ -218,3 +218,43 @@ export function forgeWithSeed(args: { seed: Bytes; epochId: number; senderId: By
 export const seedMatches = (seed: Bytes, publicKey: Bytes): boolean => eq(ml_dsa87.keygen(seed).publicKey, publicKey);
 
 export const SIZES = { mldsaSig: 4627, mldsaPub: 2592 } as const;
+
+// --- delivery ------------------------------------------------------------------------
+// A post travels to its recipient inside a second QoreSeal envelope, so the chain sees
+// only who wrote to whom. Layout (all lengths big-endian):
+//   u32 epochId ‖ 32 C ‖ 32 prevHash ‖ 32 senderId ‖ 32 recipientId ‖ u16 sigLen ‖ sig ‖ envelope
+const DELIVERY_PURPOSE = "frank-delivery";
+
+export function encodePost(p: Post): Bytes {
+  const sigLen = new Uint8Array([p.sig.length >> 8, p.sig.length & 255]);
+  return cat(u32(p.epochId), p.C, p.prevHash, p.senderId, p.recipientId, sigLen, p.sig, p.envelope);
+}
+
+export function decodePost(b: Bytes): Post {
+  if (b.length < 4 + 32 * 4 + 2) throw new Error("delivery too short");
+  const epochId = ((b[0]! << 24) | (b[1]! << 16) | (b[2]! << 8) | b[3]!) >>> 0;
+  let o = 4;
+  const take = (n: number) => {
+    const out = b.slice(o, o + n);
+    if (out.length !== n) throw new Error("delivery truncated");
+    o += n;
+    return out;
+  };
+  const C = take(32);
+  const prevHash = take(32);
+  const senderId = take(32);
+  const recipientId = take(32);
+  const sigLen = (b[o]! << 8) | b[o + 1]!;
+  o += 2;
+  const sig = take(sigLen);
+  return { epochId, C, prevHash, senderId, recipientId, sig, envelope: b.slice(o) };
+}
+
+/** Seals a whole post to the recipient for delivery; X25519 key is read from FrankMailbox. */
+export function sealDelivery(p: Post, recipient: { mlkemPublicKey: Bytes; x25519PublicKey: Bytes }): Bytes {
+  return qs.seal({ chainId: CHAIN_ID, purpose: DELIVERY_PURPOSE, recipients: [recipient], plaintext: encodePost(p), mode: "hybrid" });
+}
+
+export function openDelivery(sealed: Bytes, me: Identity): Post {
+  return decodePost(qs.open({ chainId: CHAIN_ID, purpose: DELIVERY_PURPOSE, envelope: sealed, keys: me.seal }));
+}

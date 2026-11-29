@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ConsoleShell } from "@/components/console/Shell";
 import "./console.css";
 
-export const metadata: Metadata = { title: "Lue console" };
+export const metadata: Metadata = { title: "Frank console" };
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (

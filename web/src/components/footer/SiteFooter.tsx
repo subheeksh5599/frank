@@ -27,7 +27,7 @@ export function SiteFooter() {
           </a>
         ))}
       </div>
-      <div className="text-body-small text-center text-neutral-faint">Lue · Proof for sealed messages · MIT © 2026</div>
+      <div className="text-body-small text-center text-neutral-faint">Frank · Proof for sealed messages · MIT © 2026</div>
     </div>
   );
 }

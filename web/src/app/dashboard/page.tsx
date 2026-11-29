@@ -7,7 +7,7 @@ import { Badge } from "@/components/console/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
 import { toast } from "@/components/console/ui/toast";
 import { TxLink, blocksToTime } from "@/components/console/bits";
-import { DEPLOYMENT } from "@/lib/lue/deployment";
+import { DEPLOYMENT } from "@/lib/frank/deployment";
 import { useConsole } from "@/lib/console/store";
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -31,7 +31,7 @@ export default function OverviewPage() {
   const quickStart = async () => {
     try {
       await s.quickStart();
-      toast.add({ title: "Ready", description: "Alice, Bob and the moderator have their ML-DSA-87 and ML-KEM-1024 keys on chain, and Alice has an epoch registered on LueEpochs.", type: "success" });
+      toast.add({ title: "Ready", description: "Alice, Bob and the moderator have their ML-DSA-87 and ML-KEM-1024 keys on chain, and Alice has an epoch registered on FrankEpochs.", type: "success" });
     } catch (error) {
       toast.add({ title: "Refused", description: error instanceof Error ? error.message : String(error), type: "error" });
     }
@@ -123,10 +123,10 @@ export default function OverviewPage() {
             <Row k="Default PQ signature" v={s.chain.pqc?.algo ?? "—"} />
             <Row k="600-block epoch lasts" v={s.chain.blockSeconds === null ? "measuring" : blocksToTime(600, s.chain.blockSeconds)} />
             {s.chain.error && <div className="text-xs text-destructive">{s.chain.error}</div>}
-            <Row k="LueEpochs" v={`${DEPLOYMENT.LueEpochs.address.slice(0, 10)}…${DEPLOYMENT.LueEpochs.address.slice(-6)}`} />
-            <Row k="LueReports" v={`${DEPLOYMENT.LueReports.address.slice(0, 10)}…${DEPLOYMENT.LueReports.address.slice(-6)}`} />
+            <Row k="FrankEpochs" v={`${DEPLOYMENT.FrankEpochs.address.slice(0, 10)}…${DEPLOYMENT.FrankEpochs.address.slice(-6)}`} />
+            <Row k="FrankReports" v={`${DEPLOYMENT.FrankReports.address.slice(0, 10)}…${DEPLOYMENT.FrankReports.address.slice(-6)}`} />
             <div className="mt-2 text-xs text-muted-foreground">
-              LueReports refuses any report filed after its epoch&apos;s last block. Both contracts call QoreChain&apos;s <code>pqcVerify</code> and <code>pqcKeyStatus</code> precompiles.
+              FrankReports refuses any report filed after its epoch&apos;s last block. Both contracts call QoreChain&apos;s <code>pqcVerify</code> and <code>pqcKeyStatus</code> precompiles.
             </div>
           </CardContent>
         </Card>
@@ -135,7 +135,7 @@ export default function OverviewPage() {
       <Card>
         <CardHeader>
           <CardTitle>Reports recorded on chain</CardTitle>
-          <CardDescription>Every report LueReports has accepted, from anyone, read from its events.</CardDescription>
+          <CardDescription>Every report FrankReports has accepted, from anyone, read from its events.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="max-h-96 overflow-y-auto overscroll-contain">

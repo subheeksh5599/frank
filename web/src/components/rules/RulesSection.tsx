@@ -39,7 +39,7 @@ export function RulesSection() {
       </div>
       <VaultApp />
       <div className="text-body-large text-neutral-loud text-center mt-12 lg-max:max-w-340 lg-max:mx-auto">
-        {"Lue opens and checks in your browser, "}<br className="lg-max:hidden" />{"and a QoreChain contract checks the report with pqcVerify."}<br /><br />{"No support ticket. No company in the middle."}
+        {"Frank opens and checks in your browser, "}<br className="lg-max:hidden" />{"and a QoreChain contract checks the report with pqcVerify."}<br /><br />{"No support ticket. No company in the middle."}
       </div>
     </div>
   );

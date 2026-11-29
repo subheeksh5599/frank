@@ -1,5 +1,5 @@
 {
-  "name": "lue-chain",
+  "name": "frank-chain",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,5 +21,5 @@
     "tsx": "^4.23.15",
     "viem": "^2.58.8"
   },
-  "description": "Deploy, account and live end-to-end scripts for the Lue contracts on the QoreChain testnet."
+  "description": "Deploy, account and live end-to-end scripts for the Frank contracts on the QoreChain testnet."
 }

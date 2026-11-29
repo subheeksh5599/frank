@@ -1,11 +1,11 @@
-export const REPO_URL = "https://github.com/subheeksh5599/lue";
-export const REPO_SLUG = "subheeksh5599/lue";
+export const REPO_URL = "https://github.com/subheeksh5599/frank";
+export const REPO_SLUG = "subheeksh5599/frank";
 export const README_URL = `${REPO_URL}#readme`;
 export const EVIDENCE_URL = `${REPO_URL}/blob/main/docs/EVIDENCE.md`;
 export const PROTOCOL_URL = `${REPO_URL}/blob/main/docs/PROTOCOL.md`;
 export const CONSOLE_URL = "/dashboard";
 
-export const SITE_TITLE = "Lue · Proof for sealed messages";
+export const SITE_TITLE = "Frank · Proof for sealed messages";
 export const SITE_DESCRIPTION = "Prove what a sealed message said. On QoreChain, post-quantum, and only while it matters.";
 
 export const HERO_LABELS = ["Sealed with ML-KEM-1024", "Signed with ML-DSA-87"] as const;

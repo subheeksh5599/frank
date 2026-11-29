@@ -1,4 +1,4 @@
-"""Relabel the approver portraits and the rules-section app icon for Lue.
+"""Relabel the approver portraits and the rules-section app icon for Frank.
 
 Approvers: the window title ("Keyboard"/"Wallet"), the caption under the first bust
 and the yellow button keep their shapes and colours; only the words change.
@@ -97,7 +97,7 @@ def app_icon(src: Path, dst: Path, font_path: str):
     rgba[..., :3] = cv2.cvtColor(healed, cv2.COLOR_BGR2RGB)
     icon = Image.fromarray(rgba)
     font = ImageFont.truetype(font_path, 16)
-    arc_text(icon, "LUE", font, (400, 400), 143, 199, 9)
+    arc_text(icon, "FRANK", font, (400, 400), 143, 199, 9)
     arc_text(icon, "SEALED RECEIPTS", font, (400, 400), 143, 159, 5)
     icon.save(dst / "app.avif", quality=90)
 

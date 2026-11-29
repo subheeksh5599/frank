@@ -1,4 +1,4 @@
-# Lue · the technical pitch
+# Frank · the technical pitch
 
 ## The problem
 
@@ -9,21 +9,21 @@ The fix has existed since 2016 under the name *message franking*: the sender com
 - **A company has to check the report.** The commitment is stamped by the messenger's own server, and only that server can verify it.
 - **It is not post-quantum.** The deployed scheme and the research schemes that add deniability rely on classical signatures or pairing assumptions.
 
-## What Lue does
+## What Frank does
 
-Lue is franking for QoreSeal, checked by a contract and post-quantum end to end.
+Frank is message franking for QoreSeal, checked by a contract and post-quantum end to end.
 
 1. The sender seals each message with QoreSeal in hybrid mode (ML-KEM-1024 + X25519). Inside the envelope sits a random franking key; outside it sits a SHA-256 commitment to the message.
 2. The sender signs the commitment, the envelope hash, the recipient and the hash of the previous message with a short-lived ML-DSA-87 **epoch key**. The epoch key is bound on chain to the sender's registered long-term key.
 3. The recipient's browser opens the envelope, recomputes the commitment, and refuses to show anything that does not match.
-4. To report, the recipient hands the franking key and the text to the `LueReports` contract, or seals them to a moderator's registered key. The contract checks the commitment and the signature with `pqcVerify` and records the report with its block height.
+4. To report, the recipient hands the franking key and the text to the `FrankReports` contract, or seals them to a moderator's registered key. The contract checks the commitment and the signature with `pqcVerify` and records the report with its block height.
 5. When the epoch expires, the contract stops accepting reports for it, and the sender publishes the epoch key's seed. From then on anyone could forge a message in that epoch, so an old leaked message proves nothing anywhere else.
 
-**Accountable inside the window, deniable after it.** Earlier schemes get deniability from designated-verifier signatures built on classical assumptions. Lue gets it from an expiry that only a chain can enforce, using nothing but ML-DSA-87 and SHA-256.
+**Accountable inside the window, deniable after it.** Earlier schemes get deniability from designated-verifier signatures built on classical assumptions. Frank gets it from an expiry that only a chain can enforce, using nothing but ML-DSA-87 and SHA-256.
 
 ## Why QoreChain is load-bearing
 
-| QoreChain feature | What Lue uses it for |
+| QoreChain feature | What Frank uses it for |
 |---|---|
 | QoreSeal (hybrid ML-KEM-1024 + X25519) | Every message and every sealed report |
 | KEM key registry | Recipients' and moderators' sealing keys |
@@ -66,6 +66,6 @@ Originality is capped because franking is a known mechanism; what is new is the 
 
 | # | Check | Status |
 |---|---|---|
-| 1 | Protocol rules hold for every honest and dishonest case | Done: 14 reference tests, 33 contract tests, 11 browser tests |
-| 2 | One `pqcVerify` per reported message fits a normal transaction | Done: a three-message report used 737,516 gas on testnet |
-| 3 | `pqcKeyStatus` returns a registered ML-DSA-87 key with proof of possession for the demo accounts | Done: registered on testnet, `possessionProven = true`, read by `LueEpochs` |
+| 1 | Protocol rules hold for every honest and dishonest case | Done: 14 reference tests, 42 contract tests, 12 browser tests |
+| 2 | One `pqcVerify` per reported message fits a normal transaction | Done: a three-message report used 754,381 gas on testnet |
+| 3 | `pqcKeyStatus` returns a registered ML-DSA-87 key with proof of possession for the demo accounts | Done: registered on testnet, `possessionProven = true`, read by `FrankEpochs` |

@@ -2,17 +2,17 @@
 
 // Console state. Keys live in this browser (localStorage, testnet only) and every
 // identity is a real QoreChain testnet account: its ML-DSA-87 key is registered in
-// the chain's PQC registry, epochs are registered with the LueEpochs contract, and
-// reports are filed with LueReports. Sealing, franking and opening run here, in
-// src/lib/lue/protocol.ts; the chain decides every report.
+// the chain's PQC registry, epochs are registered with the FrankEpochs contract, and
+// reports are filed with FrankReports. Sealing, franking and opening run here, in
+// src/lib/frank/protocol.ts; the chain decides every report.
 import { create } from "zustand";
 import { generatePqcRecoveryCode } from "@qorechain/sdk";
-import * as L from "@/lib/lue/protocol";
+import * as L from "@/lib/frank/protocol";
 import * as C from "@/lib/console/chain";
-import { DEPLOYMENT } from "@/lib/lue/deployment";
+import { DEPLOYMENT } from "@/lib/frank/deployment";
 
 export const REST = DEPLOYMENT.rest;
-const STORAGE_KEY = "lue-console-v2";
+const STORAGE_KEY = "frank-console-v2";
 
 // --- persisted shapes (hex strings) -------------------------------------------
 
@@ -29,7 +29,7 @@ type StoredEpoch = {
   seedTx?: string;
 };
 type StoredPost = { envelope: string; C: string; sig: string; prevHash: string; epochId: number; senderId: string; recipientId: string };
-export type StoredMessage = { id: string; from: string; to: string; post: StoredPost; sentAt: number; dishonest: boolean };
+export type StoredMessage = { id: string; from: string; to: string; post: StoredPost; sentAt: number; dishonest: boolean; tx?: string };
 
 export type Tamper = "none" | "edit" | "drop" | "reorder" | "reroute" | "move-signature" | "forged";
 export type ReportMode = "public" | "sealed";
@@ -70,7 +70,9 @@ export type Chain = {
   error: string | null;
 };
 
-export type AccountView = { uqor: bigint; pqc: C.AccountState["pqc"]; kem: C.AccountState["kem"]; window: C.AccountState["window"]; checkedAt: number };
+export type AccountView = { uqor: bigint; pqc: C.AccountState["pqc"]; kem: C.AccountState["kem"]; mailbox: boolean; window: C.AccountState["window"]; checkedAt: number };
+/** A message as its recipient found it on chain: delivered, opened and checked in this browser. */
+export type Received = { tx: string; block: number; from: string; nonce: number; post: L.Post | null; result: { ok: true; text: string; kf: L.Bytes } | { ok: false; reason: string } };
 
 // --- (de)serialisation ------------------------------------------------------------
 
@@ -160,17 +162,24 @@ type State = Persisted & {
   accountViews: Record<string, AccountView>;
   busy: Record<string, string>;
   chainReports: C.ChainReport[] | null;
+  inboxes: Record<string, Received[]>;
+  loadInbox: (name: string) => Promise<Received[]>;
   hydrate: () => Promise<void>;
   refreshChain: () => Promise<void>;
   refreshAccounts: () => Promise<void>;
   refreshReports: () => Promise<void>;
   addIdentity: (name: string) => Promise<void>;
   removeAll: () => void;
+  /** Everything this browser holds, as JSON: testnet keys included. */
+  exportBackup: () => string;
+  importBackup: (json: string) => Promise<number>;
   prepare: (name: string) => Promise<void>;
   quickStart: () => Promise<void>;
   registerEpoch: (owner: string, blocks: number) => Promise<StoredEpoch>;
   publishSeed: (owner: string, epochId: number) => Promise<void>;
   send: (args: { from: string; to: string; text: string; dishonestText?: string }) => Promise<StoredMessage>;
+  /** Messages a recipient can report: the ones found on chain and opened, with the post exactly as delivered. */
+  reportable: (name: string) => StoredMessage[];
   openMessage: (m: StoredMessage) => { ok: true; text: string; kf: L.Bytes } | { ok: false; reason: string };
   report: (args: { reporter: string; messageIds: string[]; mode: ReportMode; moderator: string | null; tamper: Tamper; forgedText?: string }) => Promise<StoredReport>;
   moderate: (r: C.ChainReport, moderator: string) => Promise<{ ok: boolean; reason: string; texts: string[] }>;
@@ -242,8 +251,10 @@ export const useConsole = create<State>((set, get) => {
   };
 
   const viewOf = async (name: string): Promise<AccountView> => {
-    const s = await C.accountState(findAccount(name), identities.get(name)?.seal.mlkemPublicKey);
-    const v = { ...s, checkedAt: Date.now() };
+    const a = findAccount(name);
+    const [s, x] = await Promise.all([C.accountState(a, identities.get(name)?.seal.mlkemPublicKey), C.readX25519(a.evm)]);
+    const mine = identities.get(name)?.seal.x25519PublicKey;
+    const v = { ...s, mailbox: Boolean(x && mine && L.eq(x, mine)), checkedAt: Date.now() };
     set({ accountViews: { ...get().accountViews, [name]: v } });
     return v;
   };
@@ -259,6 +270,7 @@ export const useConsole = create<State>((set, get) => {
     accountViews: {},
     busy: {},
     chainReports: null,
+    inboxes: {},
 
     account: (name) => accounts.get(name),
     identity: (name) => identities.get(name),
@@ -340,6 +352,37 @@ export const useConsole = create<State>((set, get) => {
       void viewOf(name).catch(() => undefined);
     },
 
+    exportBackup: () => {
+      const { identities: ids, epochs, messages, reports, log } = get();
+      return JSON.stringify({ app: "frank-console", version: 2, savedAt: new Date().toISOString(), identities: ids, epochs, messages, reports, log }, null, 2);
+    },
+
+    importBackup: async (json) => {
+      const d = JSON.parse(json) as Partial<Persisted> & { app?: string };
+      if (d.app !== "frank-console" || !Array.isArray(d.identities)) throw new Error("That is not a Frank console backup.");
+      for (const i of d.identities) {
+        if (!/^0x[0-9a-f]{64}$/i.test(i.key) || !i.recoveryCode || !i.sealSeed) throw new Error(`Backup entry ${i.name ?? "?"} is incomplete.`);
+      }
+      const known = new Set(get().identities.map((i) => i.name));
+      const added = d.identities.filter((i) => !known.has(i.name));
+      await Promise.all(added.map(derive));
+      const merge = <T,>(a: T[], b: T[] | undefined, key: (x: T) => string) => {
+        const seen = new Set(a.map(key));
+        return [...a, ...(b ?? []).filter((x) => !seen.has(key(x)))];
+      };
+      commit(
+        {
+          identities: [...get().identities, ...added],
+          epochs: merge(get().epochs, d.epochs, (e) => `${e.owner}/${e.epochId}`),
+          messages: merge(get().messages, d.messages, (m) => m.id),
+          reports: merge(get().reports, d.reports, (r) => r.id),
+        },
+        { kind: "keys", ok: true, text: `restored ${added.length} account(s) from a backup` },
+      );
+      void get().refreshAccounts();
+      return added.length;
+    },
+
     removeAll: () => {
       accounts.clear();
       identities.clear();
@@ -347,7 +390,7 @@ export const useConsole = create<State>((set, get) => {
       commit({ identities: [], epochs: [], messages: [], reports: [], log: [] });
     },
 
-    /** Gets an account ready to send Lue transactions: QOR for fees, its key in the PQC registry, an EVM window. */
+    /** Gets an account ready to send Frank transactions: QOR for fees, its key in the PQC registry, an EVM window. */
     prepare: (name) =>
       busy(name, "getting the account ready", async () => {
         const a = findAccount(name);
@@ -381,6 +424,12 @@ export const useConsole = create<State>((set, get) => {
           const r = await C.openWindow(a, 3000n, 12n);
           note({ kind: "window", ok: true, text: `${name}: EVM window opened with a hybrid secp256k1 + ML-DSA-87 transaction (12 transactions, 3,000 blocks)`, tx: r.hash });
           await pause(2500);
+          v = await viewOf(name);
+        }
+        if (!v.mailbox) {
+          set({ busy: { ...get().busy, [name]: "publishing the X25519 key" } });
+          const r = await C.publishX25519(a, findIdentity(name).seal.x25519PublicKey);
+          note({ kind: "kem", ok: true, text: `${name}: X25519 key published on FrankMailbox, the second half of the hybrid seal`, tx: r.hash });
           await viewOf(name);
         }
       }),
@@ -407,13 +456,13 @@ export const useConsole = create<State>((set, get) => {
         try {
           r = await C.registerEpoch(a, epoch);
         } catch (e) {
-          if (e instanceof C.ChainRefusal) throw new Error(`LueEpochs refused: ${explainRefusal(e)}`);
+          if (e instanceof C.ChainRefusal) throw new Error(`FrankEpochs refused: ${explainRefusal(e)}`);
           throw e;
         }
         const stored: StoredEpoch = { owner, epochId, expiresAt: epoch.expiresAt, seed: h(epoch.seed), binding: h(epoch.binding), published: false, registeredAt: r.block, tx: r.hash };
         commit(
           { epochs: [...get().epochs, stored] },
-          { kind: "epoch", ok: true, text: `${owner}: epoch ${epochId} registered on LueEpochs, bound by the registered long-term key; reports accepted until block ${stored.expiresAt.toLocaleString()}`, tx: r.hash },
+          { kind: "epoch", ok: true, text: `${owner}: epoch ${epochId} registered on FrankEpochs, bound by the registered long-term key; reports accepted until block ${stored.expiresAt.toLocaleString()}`, tx: r.hash },
         );
         void viewOf(owner).catch(() => undefined);
         return stored;
@@ -427,7 +476,7 @@ export const useConsole = create<State>((set, get) => {
         try {
           r = await C.publishSeed(findAccount(owner), epochId, b(e.seed));
         } catch (err) {
-          if (err instanceof C.ChainRefusal) throw new Error(`LueEpochs refused: ${explainRefusal(err)}`);
+          if (err instanceof C.ChainRefusal) throw new Error(`FrankEpochs refused: ${explainRefusal(err)}`);
           throw err;
         }
         commit(
@@ -450,13 +499,49 @@ export const useConsole = create<State>((set, get) => {
       const last = thread[thread.length - 1];
       const prevHash = last ? L.postHash(fromStoredPost(last.post)) : L.GENESIS;
       const post = L.frank({ sender, epoch: { ...epoch, binding: b(live.binding) }, recipient, text, prevHash, ...(dishonestText ? { sealedText: dishonestText } : {}) });
-      const msg: StoredMessage = { id: uid(), from, to, post: toStoredPost(post), sentAt: get().chain.height ?? 0, dishonest: Boolean(dishonestText) };
+      const toAcc = findAccount(to);
+      const x = await C.readX25519(toAcc.evm);
+      if (!x) throw new Error(`${to} has not published an X25519 key on FrankMailbox. Press “Get ready” for ${to} on the Keys page.`);
+      const sealed = L.sealDelivery(post, { mlkemPublicKey: recipient.seal.mlkemPublicKey, x25519PublicKey: x });
+      const r = await busy(from, "posting to FrankMailbox", () => C.postSealed(findAccount(from), toAcc.evm, sealed));
+      const msg: StoredMessage = { id: uid(), from, to, post: toStoredPost(post), sentAt: r.block, dishonest: Boolean(dishonestText), tx: r.hash };
       commit(
         { messages: [...get().messages, msg] },
-        { kind: "send", ok: true, text: `${from} → ${to}: sealed ${post.envelope.length.toLocaleString()} bytes, signed in epoch ${live.epochId}` },
+        { kind: "send", ok: true, text: `${from} → ${to}: ${sealed.length.toLocaleString()} sealed bytes posted on FrankMailbox at block ${r.block.toLocaleString()}; the franked message inside is signed in epoch ${live.epochId}`, tx: r.hash },
       );
+      void get().loadInbox(to);
       return msg;
     },
+
+    loadInbox: async (name) => {
+      const me = findIdentity(name);
+      const deliveries = await C.inboxOf(findAccount(name).evm);
+      const out: Received[] = deliveries.map((d) => {
+        const from = get().nameOf(d.from) ?? `${d.from.slice(0, 8)}…${d.from.slice(-4)}`;
+        let post: L.Post;
+        try {
+          post = L.openDelivery(d.sealed, me);
+        } catch (e) {
+          return { tx: d.tx, block: d.block, from, nonce: d.nonce, post: null, result: { ok: false, reason: `the delivery does not open with ${name}'s keys` } };
+        }
+        if (!L.eq(post.senderId, L.idOf(d.from))) return { tx: d.tx, block: d.block, from, nonce: d.nonce, post, result: { ok: false, reason: "the post inside names a different sender than the account that delivered it" } };
+        const senderName = get().nameOf(d.from);
+        if (!senderName) return { tx: d.tx, block: d.block, from, nonce: d.nonce, post, result: { ok: false, reason: "sender is not an account in this browser, so its epoch keys are not known here" } };
+        try {
+          const opened = L.open(post, me, epochOf, findIdentity(senderName).signPub);
+          return { tx: d.tx, block: d.block, from, nonce: d.nonce, post, result: { ok: true as const, text: opened.text, kf: opened.kf } };
+        } catch (e) {
+          return { tx: d.tx, block: d.block, from, nonce: d.nonce, post, result: { ok: false, reason: e instanceof Error ? e.message : String(e) } };
+        }
+      });
+      set({ inboxes: { ...get().inboxes, [name]: out } });
+      return out;
+    },
+
+    reportable: (name) =>
+      (get().inboxes[name] ?? [])
+        .filter((r) => r.post)
+        .map((r) => ({ id: r.tx, from: get().nameOf(L.addressOf(r.post!.senderId)) ?? r.from, to: name, post: toStoredPost(r.post!), sentAt: r.block, dishonest: !r.result.ok, tx: r.tx })),
 
     openMessage: (m) => {
       try {
@@ -471,7 +556,8 @@ export const useConsole = create<State>((set, get) => {
 
     report: ({ reporter, messageIds, mode, moderator, tamper, forgedText }) =>
       busy(reporter, "filing a report", async () => {
-        const chosen = messageIds.map((id) => get().messages.find((m) => m.id === id)).filter((m): m is StoredMessage => Boolean(m));
+        const pool = [...get().reportable(reporter), ...get().messages];
+        const chosen = messageIds.map((id) => pool.find((m) => m.id === id)).filter((m): m is StoredMessage => Boolean(m));
         if (tamper !== "forged" && chosen.length === 0) throw new Error("Pick at least one message.");
         const sender = tamper === "forged" ? (chosen[0]?.from ?? get().epochs.find((e) => e.published)?.owner ?? "alice") : chosen[0]!.from;
         if (mode === "sealed" && !moderator) throw new Error("Pick a moderator for a sealed report.");
@@ -544,14 +630,14 @@ export const useConsole = create<State>((set, get) => {
         } catch (e) {
           if (!(e instanceof C.ChainRefusal)) throw e;
           rec = { ...rec, reason: explainRefusal(e), chainError: e.message };
-          commit({ reports: [rec, ...get().reports] }, { kind: "report", ok: false, text: `${reporter} reported ${sender} (${mode}, ${tamper}): LueReports refused with ${e.message}` });
+          commit({ reports: [rec, ...get().reports] }, { kind: "report", ok: false, text: `${reporter} reported ${sender} (${mode}, ${tamper}): FrankReports refused with ${e.message}` });
           return rec;
         }
         const v = await viewOf(reporter);
         if (!v.window.live || v.window.remainingTxs < 1n) throw new Error(`The chain accepts this report. ${reporter} needs an open EVM window to file it: press “Get ready” on the Keys page.`);
         const r = await C.fileReport(a, call);
         const n = items.length;
-        rec = { ...rec, ok: true, block: r.block, tx: r.hash, gasUsed: r.gasUsed, reason: `${n} message${n === 1 ? "" : "s"} from ${sender} recorded by LueReports at block ${r.block.toLocaleString()}` };
+        rec = { ...rec, ok: true, block: r.block, tx: r.hash, gasUsed: r.gasUsed, reason: `${n} message${n === 1 ? "" : "s"} from ${sender} recorded by FrankReports at block ${r.block.toLocaleString()}` };
         commit({ reports: [rec, ...get().reports] }, { kind: "report", ok: true, text: `${reporter} reported ${sender} (${mode}): ${rec.reason}`, tx: r.hash });
         void get().refreshReports();
         void viewOf(reporter).catch(() => undefined);

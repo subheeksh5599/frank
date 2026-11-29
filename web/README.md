@@ -1,6 +1,6 @@
-# Lue web
+# Frank web
 
-The Lue site, the browser console and its one backend route, in one Next.js app.
+The Frank site, the browser console and its one backend route, in one Next.js app.
 
 - `/`: the landing page.
 - `/dashboard`: the console. It covers keys, compose, inbox, report and moderation.
@@ -15,12 +15,13 @@ Every person in the console is a real QoreChain testnet account, made in this br
   2. Registers the ML-DSA-87 key in the chain's PQC registry, with proof of possession.
   3. Publishes the ML-KEM-1024 key in the chain's KEM registry.
   4. Opens an EVM window with a hybrid secp256k1 + ML-DSA-87 transaction. The testnet admits EVM transactions only inside such a window.
-- **Epochs and seeds.** Registering an epoch key and publishing its seed are transactions to `LueEpochs`.
+- **Epochs and seeds.** Registering an epoch key and publishing its seed are transactions to `FrankEpochs`.
 - **Sending.** The browser reads the recipient's ML-KEM-1024 key from the KEM registry and refuses to seal if it is not the key it would seal to.
-- **Reports.** Every report is first sent to the deployed `LueReports` as an `eth_call`. A refusal shows the contract's own error. A report that passes is signed and mined.
+- **Reports.** Every report is first sent to the deployed `FrankReports` as an `eth_call`. A refusal shows the contract's own error. A report that passes is signed and mined.
+- **Backup.** The Keys page exports every key, epoch and message as JSON and restores it into another browser. Clearing site data without a backup loses the accounts.
 - **Moderation.** It reads `SealedReport` events and the posts in each report's transaction from the chain, opens the sealed blob, and checks every commitment.
 
-The contract addresses are in `src/lib/lue/deployment.ts`, which `chain/deploy.mjs` writes.
+The contract addresses are in `src/lib/frank/deployment.ts`, which `chain/deploy.mjs` writes.
 
 ## Run
 
@@ -33,8 +34,8 @@ npm test                     # protocol tests (node --test)
 The drip needs `web/.env.local`, which git ignores:
 
 ```
-LUE_TREASURY_KEY=0x...            # secp256k1 key of a funded testnet account
-LUE_TREASURY_RECOVERY_CODE=QRC1-...  # its ML-DSA-87 recovery code; the key must be registered on chain
+FRANK_TREASURY_KEY=0x...            # secp256k1 key of a funded testnet account
+FRANK_TREASURY_RECOVERY_CODE=QRC1-...  # its ML-DSA-87 recovery code; the key must be registered on chain
 ```
 
 The drip sends 3 QOR per request. It refuses accounts that already hold 1.5 QOR, allows one request per account every 30 minutes and 30 requests an hour in total, and sends one transaction at a time. `GET /api/drip` shows the treasury's balance.
@@ -43,8 +44,8 @@ The drip sends 3 QOR per request. It refuses accounts that already hold 1.5 QOR,
 
 | Path | What it is |
 | --- | --- |
-| `src/lib/lue/protocol.ts` | Frank, open, report, sealed report, epoch keys, seed forgery check |
-| `src/lib/lue/deployment.ts` | The live contract addresses and endpoints |
+| `src/lib/frank/protocol.ts` | Frank, open, report, sealed report, epoch keys, seed forgery check |
+| `src/lib/frank/deployment.ts` | The live contract addresses and endpoints |
 | `src/lib/console/chain.ts` | Every chain call: accounts, PQC and KEM registries, EVM windows, contract calls, events |
 | `src/lib/console/store.ts` | Console state and persistence |
 | `src/app/api/drip/route.ts` | The drip |
@@ -55,7 +56,7 @@ The drip sends 3 QOR per request. It refuses accounts that already hold 1.5 QOR,
 
 ## Credits
 
-- Landing page structure and artwork come from the Lunar site ([Venkat5599/NR](https://github.com/Venkat5599/NR)). The scripts in `scripts/assets/` re-letter that artwork for Lue.
+- Landing page structure and artwork come from the Lunar site ([Venkat5599/NR](https://github.com/Venkat5599/NR)). The scripts in `scripts/assets/` re-letter that artwork for Frank.
 - Console primitives are adapted from [shadcn-dashboard-landing-template](https://github.com/shadcnstore/shadcn-dashboard-landing-template) (MIT; see `src/components/console/ui/LICENSE-shadcn-template`), which builds on [shadcn/ui](https://ui.shadcn.com) and [Base UI](https://base-ui.com).
 - Account setup, the EVM window and hybrid signing follow QoreChain's public workshop code ([qorechain/build-before-qday](https://github.com/qorechain/build-before-qday), Apache-2.0).
 - Libraries:

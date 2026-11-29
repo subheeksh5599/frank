@@ -7,7 +7,7 @@ interface IQorePQC {
     function pqcKeyStatus(address account) external view returns (bool, uint8, bytes memory, bool);
 }
 
-library LuePQC {
+library FrankPQC {
     IQorePQC internal constant VERIFY = IQorePQC(address(0x0A01));
     IQorePQC internal constant STATUS = IQorePQC(address(0x0A02));
     uint256 internal constant PUB_LEN = 2592;

@@ -13,8 +13,8 @@ const { acc } = await deployer();
 const [registered, algo, pub, proven] = await client.readContract({ address: "0x0000000000000000000000000000000000000a02", abi, functionName: "pqcKeyStatus", args: [acc.evm] });
 console.log("pqcKeyStatus", { registered, algo, pubBytes: (pub.length - 2) / 2, proven, matchesLocal: pub.toLowerCase() === toHex(acc.pqc.publicKey) });
 
-const msg = new TextEncoder().encode("lue probe");
+const msg = new TextEncoder().encode("frank probe");
 const sig = ml_dsa87.sign(msg, acc.pqc.secretKey);
 const ok = await client.readContract({ address: "0x0000000000000000000000000000000000000a01", abi, functionName: "pqcVerify", args: [toHex(acc.pqc.publicKey), toHex(sig), toHex(msg)] });
-const bad = await client.readContract({ address: "0x0000000000000000000000000000000000000a01", abi, functionName: "pqcVerify", args: [toHex(acc.pqc.publicKey), toHex(sig), toHex(new TextEncoder().encode("lue probf"))] });
+const bad = await client.readContract({ address: "0x0000000000000000000000000000000000000a01", abi, functionName: "pqcVerify", args: [toHex(acc.pqc.publicKey), toHex(sig), toHex(new TextEncoder().encode("frank probf"))] });
 console.log("pqcVerify valid:", ok, " tampered:", bad, " sig bytes:", sig.length);

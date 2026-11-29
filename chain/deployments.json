@@ -2,17 +2,23 @@
   "network": "qorechain-diana",
   "evmChainId": 9800,
   "deployer": "0xDC75e1D54e3f2584Afda92b4BfA2d00471baA303",
-  "LueEpochs": {
-    "address": "0x7646879512c45d24bb4a9d3feea21204b6e1c38b",
-    "tx": "0x6fe57650eb0f7e0dd39a69a50f1ef12496d0960a90ffd471adbc4a36b057be85",
-    "block": 10961059,
-    "gasUsed": 734110
+  "FrankEpochs": {
+    "address": "0xa40ba6d5ea2ff3b117f92456aab242941d6f02f4",
+    "tx": "0x95865649521baa45a686e0bcc62d1ba0018f0d5cbfc5aa02ed80876444f55011",
+    "block": 10966588,
+    "gasUsed": 733234
   },
-  "LueReports": {
-    "address": "0xead69e740e44fe54aa21474d00f61b1db0835e8a",
-    "tx": "0x36f2533cf4b4a3b53d891cf2805a4c9530ba6bf1b30bf5e066d9348d676cbe98",
-    "block": 10961061,
-    "gasUsed": 1093154
+  "FrankReports": {
+    "address": "0xcd4f511abacb9967d4fe6720fd1a3df8339d1f7e",
+    "tx": "0xcd478eb5f5a1ed06e4998edd2850ab9f2dc81e68738fee65208dffe41d47a064",
+    "block": 10966590,
+    "gasUsed": 1091417
   },
-  "deployedAt": "2026-11-29T09:12:38.082Z"
+  "FrankMailbox": {
+    "address": "0xc383754317bc6ccade6bbd17508a5f31689ba700",
+    "tx": "0x1f89416a37efbcc0c8988ae2eb489624b626cfca9b0ea8f281cac7476670eeb9",
+    "block": 10966592,
+    "gasUsed": 246336
+  },
+  "deployedAt": "2026-11-29T11:27:39.054Z"
 }

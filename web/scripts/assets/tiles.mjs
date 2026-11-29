@@ -1,5 +1,5 @@
 // Renders the rule tiles (public/assets/rules/tiles/*.png) and the hover-card icons
-// (public/assets/parts/<id>/icon-solid{,-white}.avif) for Lue, matching the originals'
+// (public/assets/parts/<id>/icon-solid{,-white}.avif) for Frank, matching the originals'
 // sizes: tiles 580x264 transparent, icon + label in PP Neue Montreal; icons 80x80.
 // Icons are Lucide (ISC). Run from web/: node scripts/assets/tiles.mjs
 import { execFileSync } from "node:child_process";
@@ -42,7 +42,7 @@ async function svg(name, size, stroke, color) {
 }
 
 function shoot(html, width, height, out) {
-  const dir = join(tmpdir(), "lue-tiles");
+  const dir = join(tmpdir(), "frank-tiles");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "page.html");
   writeFileSync(file, html);
@@ -77,7 +77,7 @@ for (const id of DETAIL_IDS) {
   const [icon] = TILES[id];
   mkdirSync(join(WEB, "public/assets/parts", id), { recursive: true });
   for (const [suffix, color] of [["icon-solid-white", "#ffffff"], ["icon-solid", "#050505"]]) {
-    const png = join(tmpdir(), `lue-${id}-${suffix}.png`);
+    const png = join(tmpdir(), `frank-${id}-${suffix}.png`);
     shoot(page(`<div class="i">${await svg(icon, 48, 2, color)}</div>`, 80, 80), 80, 80, png);
     execFileSync("python3", ["-c", `from PIL import Image; Image.open(${JSON.stringify(png)}).save(${JSON.stringify(join(WEB, "public/assets/parts", id, `${suffix}.avif`))}, quality=90)`]);
   }

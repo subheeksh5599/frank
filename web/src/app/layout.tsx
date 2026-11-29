@@ -5,8 +5,8 @@ import { REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/content";
 export const metadata: Metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
-  applicationName: "Lue",
-  appleWebApp: { title: "Lue" },
+  applicationName: "Frank",
+  appleWebApp: { title: "Frank" },
   manifest: "/site.webmanifest",
   icons: {
     icon: [
@@ -16,15 +16,15 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
     apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
   },
-  openGraph: { title: SITE_TITLE, description: SITE_DESCRIPTION, siteName: "Lue", locale: "en_US", type: "website" },
+  openGraph: { title: SITE_TITLE, description: SITE_DESCRIPTION, siteName: "Frank", locale: "en_US", type: "website" },
   twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 const STRUCTURED_DATA = JSON.stringify([
-  { "@context": "https://schema.org", "@type": "Organization", name: "Lue", url: REPO_URL },
-  { "@context": "https://schema.org", "@type": "WebSite", name: "Lue", url: REPO_URL },
+  { "@context": "https://schema.org", "@type": "Organization", name: "Frank", url: REPO_URL },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "Frank", url: REPO_URL },
 ]);
 
 /** Bare root: the landing (`app/(site)`) and the console (`app/dashboard`) each bring their own styles. */

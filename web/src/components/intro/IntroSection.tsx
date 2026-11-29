@@ -3,17 +3,17 @@ import { Button } from "@/components/ui/Button";
 import { CONSOLE_URL } from "@/lib/content";
 import { IntroCanvas } from "./IntroCanvas";
 
-/** 01 — what Lue is. */
+/** 01 — what Frank is. */
 export function IntroSection() {
   return (
     <div className="relative pt-224 px-32 pb-72 lg:pb-192 -mt-864 md:-mt-764 lg:-mt-620 z-[10]">
       <IntroCanvas />
       <div className="text-titles-h2 max-w-380 lg:max-w-800 mx-auto mb-24 lg:mb-56">
-        <div className="text-[12px]/[12px] font-mono size-32 flex-center -mt-32 -ml-32 text-neutral-faint-3">{"0"}{1}</div>{"Lue is a receipt "}<br className="lg:hidden" />{" for sealed messages "}<br />{" "}<div className="contents text-neutral-muted">{"that nobody can bend, "}<br className="lg:hidden" />{" not the sender and not you."}</div>
+        <div className="text-[12px]/[12px] font-mono size-32 flex-center -mt-32 -ml-32 text-neutral-faint-3">{"0"}{1}</div>{"Frank is a receipt "}<br className="lg:hidden" />{" for sealed messages "}<br />{" "}<div className="contents text-neutral-muted">{"that nobody can bend, "}<br className="lg:hidden" />{" not the sender and not you."}</div>
       </div>
       <div className="flex gap-16 max-w-380 lg:max-w-[1004px] mx-auto mb-24 lg:mb-56">
         <div className="w-188 h-232 intro-dither relative lg-max:hidden opacity-0 translate-y-16 blur-[4px] transition-all duration-[650ms]">
-          <Image alt="Lue" height={232} src="/assets/intro/logo.avif" width={188} />
+          <Image alt="Frank" height={232} src="/assets/intro/logo.avif" width={188} />
         </div>
         <div className="flex-1 text-body-x-large">
           <div className="mb-24 lg:mb-40">

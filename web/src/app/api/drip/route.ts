@@ -1,11 +1,11 @@
 // Gas drip for console accounts. The console's accounts are fresh QoreChain testnet
 // accounts made in the visitor's browser; each needs a little QOR to register its
-// ML-DSA-87 key, open an EVM window and send Lue transactions. This route sends a
+// ML-DSA-87 key, open an EVM window and send Frank transactions. This route sends a
 // small amount from a treasury account whose key lives only in the server's
-// environment (LUE_TREASURY_KEY, LUE_TREASURY_RECOVERY_CODE).
+// environment (FRANK_TREASURY_KEY, FRANK_TREASURY_RECOVERY_CODE).
 import { NextResponse } from "next/server";
 import { deriveAccount, sendQor, type ChainAccount } from "@/lib/console/chain";
-import { DEPLOYMENT } from "@/lib/lue/deployment";
+import { DEPLOYMENT } from "@/lib/frank/deployment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,8 +21,8 @@ let treasury: Promise<ChainAccount> | null = null;
 let queue: Promise<unknown> = Promise.resolve(); // one Native tx at a time keeps the treasury's sequence right
 
 function treasuryAccount(): Promise<ChainAccount> {
-  const key = process.env.LUE_TREASURY_KEY?.trim();
-  const code = process.env.LUE_TREASURY_RECOVERY_CODE?.trim();
+  const key = process.env.FRANK_TREASURY_KEY?.trim();
+  const code = process.env.FRANK_TREASURY_RECOVERY_CODE?.trim();
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key) || !code) throw new Error("The drip is not configured on this server.");
   treasury ??= deriveAccount(key as `0x${string}`, code);
   return treasury;

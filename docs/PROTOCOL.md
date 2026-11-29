@@ -1,6 +1,6 @@
-# Lue protocol, v0
+# Frank protocol, v0
 
-**Live on the QoreChain testnet (`qorechain-diana`, EVM chain 9800):** `LueEpochs` at `0x7646879512c45d24bb4a9d3feea21204b6e1c38b` and `LueReports` at `0xead69e740e44fe54aa21474d00f61b1db0835e8a`. Every rule below is enforced by those contracts (33 Foundry tests), by the browser build (11 tests) and by the reference implementation in `experiments/01-franking/lue.mjs` (14 tests). The live run with real signatures is in [EVIDENCE.md](EVIDENCE.md#live-run-on-the-testnet).
+**Live on the QoreChain testnet (`qorechain-diana`, EVM chain 9800):** `FrankEpochs` at `0xa40ba6d5ea2ff3b117f92456aab242941d6f02f4` `FrankReports` at `0xcd4f511abacb9967d4fe6720fd1a3df8339d1f7e` and `FrankMailbox` at `0xc383754317bc6ccade6bbd17508a5f31689ba700`. Every rule below is enforced by those contracts (33 Foundry tests), by the browser build (11 tests) and by the reference implementation in `experiments/01-franking/frank.mjs` (14 tests). The live run with real signatures is in [EVIDENCE.md](EVIDENCE.md#live-run-on-the-testnet).
 
 ## Parties and keys
 
@@ -8,39 +8,43 @@ Every party is a QoreChain account. Its **id** is the account's 20-byte EVM addr
 
 | Party | Key | Where it lives |
 |---|---|---|
-| Sender | Long-term ML-DSA-87 key, registered in the chain's PQC registry with proof of possession (`MsgRegisterPQCKey`) | Read by `LueEpochs` with `pqcKeyStatus`, which must return `registered`, algorithm 1 and `possessionProven = true` |
-| Sender | A short-lived ML-DSA-87 **epoch key**, one per epoch | `LueEpochs`: the key's keccak-256 hash, expiry height and registration block; the key itself in the `EpochRegistered` event |
+| Sender | Long-term ML-DSA-87 key, registered in the chain's PQC registry with proof of possession (`MsgRegisterPQCKey`) | Read by `FrankEpochs` with `pqcKeyStatus`, which must return `registered`, algorithm 1 and `possessionProven = true` |
+| Sender | A short-lived ML-DSA-87 **epoch key**, one per epoch | `FrankEpochs`: the key's keccak-256 hash, expiry height and registration block; the key itself in the `EpochRegistered` event |
 | Recipient | QoreSeal keys (ML-KEM-1024 + X25519) | ML-KEM-1024 key published in the chain's KEM registry (`MsgRegisterKEMKey`); the sender seals only after reading it back and checking it matches |
 | Moderator | QoreSeal keys | Same as a recipient; receives sealed reports |
 
-On this testnet every Native transaction carries a secp256k1 and an ML-DSA-87 signature, and an account sends EVM transactions only inside an *EVM window* it opened with such a transaction. So the same ML-DSA-87 key that `LueEpochs` trusts also authorises every transaction the account sends.
+On this testnet every Native transaction carries a secp256k1 and an ML-DSA-87 signature, and an account sends EVM transactions only inside an *EVM window* it opened with such a transaction. So the same ML-DSA-87 key that `FrankEpochs` trusts also authorises every transaction the account sends.
 
 ## 1. Epochs
 
 The sender makes a fresh epoch key from a 32-byte seed and signs a binding with its long-term key:
 
 ```
-binding = ML-DSA-87.sign(longTermKey, "lue-frank-v1/epoch" ‖ chainId:u64 ‖ LueEpochs:20 ‖ sender:32 ‖ epochId:u32 ‖ expiresAt:u64 ‖ epochPub)
+binding = ML-DSA-87.sign(longTermKey, "frank-v1/epoch" ‖ chainId:u64 ‖ FrankEpochs:20 ‖ sender:32 ‖ epochId:u32 ‖ expiresAt:u64 ‖ epochPub)
 ```
 
-The chain id and the contract's address stop a binding made for one deployment from being replayed on another. `LueEpochs.register(epochId, expiresAt, epochPub, binding)`, sent by the sender's own account, reads that account's long-term key with `pqcKeyStatus`, requires proof of possession, and checks `binding` with `pqcVerify` once. Reports later only need one signature check per message.
+The chain id and the contract's address stop a binding made for one deployment from being replayed on another. `FrankEpochs.register(epochId, expiresAt, epochPub, binding)`, sent by the sender's own account, reads that account's long-term key with `pqcKeyStatus`, requires proof of possession, and checks `binding` with `pqcVerify` once. Reports later only need one signature check per message.
 
-After `expiresAt`, the sender calls `LueEpochs.publishSeed(epochId, seed)`. Anyone can then derive the epoch secret key and forge messages in that epoch, so an old message carries no weight off chain. Checking that the seed derives the registered public key is done in the browser; the contract only stores it.
+After `expiresAt`, the sender calls `FrankEpochs.publishSeed(epochId, seed)`. Anyone can then derive the epoch secret key and forge messages in that epoch, so an old message carries no weight off chain. Checking that the seed derives the registered public key is done in the browser; the contract only stores it.
 
 ## 2. Franking a message
 
 ```
 k_f      ← 32 random bytes
-C        = SHA-256("lue-frank-v1/commit" ‖ k_f ‖ m)
+C        = SHA-256("frank-v1/commit" ‖ k_f ‖ m)
 envelope = QoreSeal.seal(mode = hybrid, recipient, plaintext = k_f ‖ m)
 envHash  = SHA-256(envelope)
-sig      = ML-DSA-87.sign(epochKey, "lue-frank-v1/sign" ‖ C ‖ envHash ‖ recipient ‖ prevHash ‖ epochId:u32)
+sig      = ML-DSA-87.sign(epochKey, "frank-v1/sign" ‖ C ‖ envHash ‖ recipient ‖ prevHash ‖ epochId:u32)
 post     = { envelope, C, sig, prevHash, epochId, sender, recipient }
 ```
 
 - `prevHash` is `SHA-256(C ‖ envHash)` of the previous message in the conversation, or 32 zero bytes for the first. The chain of `prevHash` values is what stops a report from dropping or reordering messages.
 - SHA-256 is used for `C` and `envHash` because the EVM checks it cheaply through the `0x02` precompile.
 - The commitment covers the message, and the envelope hash is under the signature, so the sender is bound to exactly one plaintext for this envelope.
+
+## 2b. Delivery
+
+The post `{epochId, C, prevHash, sender, recipient, sig, envelope}` is sealed again, as one hybrid QoreSeal envelope to the recipient's ML-KEM-1024 key (KEM registry) and X25519 key (`FrankMailbox.x25519Of`), and posted with `FrankMailbox.post(recipient, sealed)`. The recipient reads its `Posted` events, opens each one, and checks that the sender inside equals the account that posted it. The signature stays inside the seal, so nobody but the recipient holds it until a report.
 
 ## 3. Opening (recipient's browser)
 
@@ -88,17 +92,19 @@ The reporter seals `[(k_f, m), …]` to the moderator's registered key with Qore
 
 | Transaction | Gas used |
 |---|---|
-| Deploy `LueEpochs` / `LueReports` | 734,110 / 1,093,154 |
-| `LueEpochs.register` (one `pqcKeyStatus`, one `pqcVerify`) | 336,696 to 353,736 |
-| `LueEpochs.publishSeed` | 53,608 |
-| `LueReports.reportPublic`, three messages | 737,516 to 754,388 |
-| `LueReports.reportSealed`, three messages | 793,898 to 794,150 |
+| Deploy `FrankEpochs` / `FrankReports` | 734,110 / 1,093,154 |
+| `FrankEpochs.register` (one `pqcKeyStatus`, one `pqcVerify`) | 336,696 to 353,736 |
+| `FrankEpochs.publishSeed` | 53,608 |
+| `FrankReports.reportPublic`, three messages | 737,516 to 754,388 |
+| `FrankMailbox.post`, one sealed message (about 8.2 KB) | 229,363 to 246,379 |
+| `FrankMailbox.publishKey` | 45,450 |
+| `FrankReports.reportSealed`, three messages | 793,898 to 794,150 |
 
 Most of a report's gas is calldata: each message carries a 4,627-byte signature, and the report carries the 2,592-byte epoch key once. QoreChain prices `pqcVerify` at 25,000 gas plus 8 per input byte, about 84,000 per message.
 
 ## Not covered
 
-- Messages themselves never go on chain. A report makes public that the reporter received messages from the sender, and a public report makes the text public.
-- The console keeps all its people in one browser and hands envelopes between them directly. A transport between browsers is not part of v0.
+- Delivery through `FrankMailbox` shows who wrote to whom and when. Only content is sealed.
+- A public report puts the text on chain permanently, and while the epoch is open anyone can check it, not only a moderator. Use sealed reports (the default) unless the reporter means to publish.
 - Forwarded messages are not traced to their original author in v0.
-- A recipient can decline to report, and the sender can decline to register epochs; Lue only works between people who both use it.
+- A recipient can decline to report, and the sender can decline to register epochs; Frank only works between people who both use it.

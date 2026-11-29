@@ -8,7 +8,7 @@ import { Badge } from "@/components/console/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
 import { FieldLabel, Pick, TxLink, attemptAsync, blocksToTime, qor } from "@/components/console/bits";
 import { useConsole } from "@/lib/console/store";
-import { short } from "@/lib/lue/protocol";
+import { short } from "@/lib/frank/protocol";
 
 function AccountState({ name }: { name: string }) {
   const s = useConsole();
@@ -25,6 +25,7 @@ function AccountState({ name }: { name: string }) {
       <Badge variant={v.kem === "this key" ? "secondary" : v.kem === "none" ? "outline" : "destructive"}>
         {v.kem === "this key" ? "KEM key published" : v.kem === "none" ? "no KEM key" : "other KEM key"}
       </Badge>
+      <Badge variant={v.mailbox ? "secondary" : "outline"}>{v.mailbox ? "X25519 key published" : "no X25519 key"}</Badge>
       <Badge variant={v.window.live ? "secondary" : "outline"}>{v.window.live ? `window · ${v.window.remainingTxs} txs` : "no EVM window"}</Badge>
     </div>
   );
@@ -39,7 +40,7 @@ export default function KeysPage() {
   const who = owner || s.identities[0]?.name || "";
   const ready = (n: string) => {
     const v = s.accountViews[n];
-    return Boolean(v && v.pqc === "this key" && v.kem === "this key" && v.window.live && v.window.remainingTxs > 0n);
+    return Boolean(v && v.pqc === "this key" && v.kem === "this key" && v.mailbox && v.window.live && v.window.remainingTxs > 0n);
   };
 
   return (
@@ -72,7 +73,7 @@ export default function KeysPage() {
           <CardHeader>
             <CardTitle>Register an epoch key</CardTitle>
             <CardDescription>
-              The account's registered long-term key signs a binding to a fresh key that expires at a block height. LueEpochs checks it with <code>pqcKeyStatus</code> and <code>pqcVerify</code>.
+              The account's registered long-term key signs a binding to a fresh key that expires at a block height. FrankEpochs checks it with <code>pqcKeyStatus</code> and <code>pqcVerify</code>.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-[1fr_120px_auto] sm:items-end">
@@ -106,10 +107,46 @@ export default function KeysPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Accounts</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>Accounts</CardTitle>
+            <div className="flex-1" />
+            <Button
+              disabled={s.identities.length === 0}
+              onClick={() => {
+                const blob = new Blob([s.exportBackup()], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `frank-console-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Back up keys
+            </Button>
+            <label className="inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium hover:bg-muted">
+              Restore
+              <input
+                accept="application/json"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  await attemptAsync(
+                    async () => s.importBackup(await f.text()),
+                    (n) => ({ title: "Backup restored", description: `${n} account(s) added` }),
+                  );
+                }}
+                type="file"
+              />
+            </label>
+          </div>
           <CardDescription>
-            On this testnet every Native transaction is signed with secp256k1 and ML-DSA-87, and EVM transactions need a window opened that way. “Get ready” funds the account from the Lue drip, registers its ML-DSA-87 key, publishes its
-            ML-KEM-1024 key in the chain&apos;s KEM registry so others can seal to it, and opens a window.
+            On this testnet every Native transaction is signed with secp256k1 and ML-DSA-87, and EVM transactions need a window opened that way. “Get ready” funds the account from the Frank drip, registers its ML-DSA-87 key, publishes its
+            ML-KEM-1024 key in the chain&apos;s KEM registry and its X25519 key on FrankMailbox so others can seal to it, and opens a window. Keys live only in this browser&apos;s storage, so back them up before clearing site data. They are testnet keys: never reuse them.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -171,7 +208,7 @@ export default function KeysPage() {
       <Card>
         <CardHeader>
           <CardTitle>Epochs</CardTitle>
-          <CardDescription>Registered on LueEpochs. A seed can only be published after the epoch closes; once published, anyone could sign in that epoch.</CardDescription>
+          <CardDescription>Registered on FrankEpochs. A seed can only be published after the epoch closes; once published, anyone could sign in that epoch.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>

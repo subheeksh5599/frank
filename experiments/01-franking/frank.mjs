@@ -1,4 +1,4 @@
-// Lue franking, reference implementation (off chain).
+// Frank franking, reference implementation (off chain).
 //
 // A franked message is a normal QoreSeal envelope (ML-KEM-1024 + X25519 hybrid)
 // whose plaintext carries a franking key k_f. The sender commits to the message
@@ -14,15 +14,15 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { randomBytes } from 'node:crypto';
 
 export const CHAIN_ID = 'qorechain-diana';
-export const PURPOSE = 'lue-message';
+export const PURPOSE = 'frank-message';
 const enc = new TextEncoder();
-const TAG_COMMIT = enc.encode('lue-frank-v1/commit');
-const TAG_SIGN = enc.encode('lue-frank-v1/sign');
-const TAG_BIND = enc.encode('lue-frank-v1/epoch');
+const TAG_COMMIT = enc.encode('frank-v1/commit');
+const TAG_SIGN = enc.encode('frank-v1/sign');
+const TAG_BIND = enc.encode('frank-v1/epoch');
 export const GENESIS = new Uint8Array(32);
-// The deployed LueEpochs contract the binding is made for (chain/deployments.json).
+// The deployed FrankEpochs contract the binding is made for (chain/deployments.json).
 export const EVM_CHAIN_ID = 9800;
-export const EPOCHS_CONTRACT = Buffer.from('7646879512c45d24bb4a9d3feea21204b6e1c38b', 'hex');
+export const EPOCHS_CONTRACT = Buffer.from('a40ba6d5ea2ff3b117f92456aab242941d6f02f4', 'hex');
 
 export const cat = (...xs) => {
   const out = new Uint8Array(xs.reduce((n, x) => n + x.length, 0));
@@ -46,7 +46,7 @@ export function newIdentity(name) {
   return { name, id, sign: ml_dsa87.keygen(), seal: qs.generateSealKeys() };
 }
 
-/** Exactly LueEpochs.bindingMessage: tag, EVM chain id, contract, owner, epoch id, expiry, key. */
+/** Exactly FrankEpochs.bindingMessage: tag, EVM chain id, contract, owner, epoch id, expiry, key. */
 export const bindingMessage = (ownerId, epochId, expiresAt, publicKey) =>
   cat(TAG_BIND, u64(EVM_CHAIN_ID), EPOCHS_CONTRACT, ownerId, u32(epochId), u64(expiresAt), publicKey);
 
@@ -120,10 +120,10 @@ export function verifyReport({ items, epochOf, ownerPub, now }) {
 // the chain sees only the post and checks the signature part.
 export function sealReport(items, moderator) {
   const body = enc.encode(JSON.stringify(items.map(({ kf, text }) => ({ kf: hex(kf), text }))));
-  return qs.seal({ chainId: CHAIN_ID, purpose: 'lue-report', recipients: [qs.recipientOf(moderator.seal)], plaintext: body, mode: 'hybrid' });
+  return qs.seal({ chainId: CHAIN_ID, purpose: 'frank-report', recipients: [qs.recipientOf(moderator.seal)], plaintext: body, mode: 'hybrid' });
 }
 export function openReport(sealed, moderator) {
-  const body = JSON.parse(new TextDecoder().decode(qs.open({ chainId: CHAIN_ID, purpose: 'lue-report', envelope: sealed, keys: moderator.seal })));
+  const body = JSON.parse(new TextDecoder().decode(qs.open({ chainId: CHAIN_ID, purpose: 'frank-report', envelope: sealed, keys: moderator.seal })));
   return body.map(({ kf, text }) => ({ kf: Uint8Array.from(Buffer.from(kf, 'hex')), text }));
 }
 

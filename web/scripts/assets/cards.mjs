@@ -1,5 +1,5 @@
 // Renders the four section illustrations (light cards over the original cloud backdrops)
-// and the four dark part thumbnails for Lue. Every figure on them is real:
+// and the four dark part thumbnails for Frank. Every figure on them is real:
 // 1,769 B is the hybrid QoreSeal envelope for "Pay me by Friday." to one recipient
 // (1,720 B overhead + 32 B franking key + 17 B text), 4,627 B is an ML-DSA-87 signature.
 // Run from web/: node scripts/assets/cards.mjs <original-assets-dir>
@@ -16,7 +16,7 @@ const font = (w) => pathToFileURL(join(WEB, `public/fonts/PPNeueMontreal-${w}.wo
 const SERIF = pathToFileURL(join(WEB, "public/fonts/EBGaramond-400.woff2")).href;
 
 function shoot(html, w, h, out) {
-  const dir = join(tmpdir(), "lue-cards");
+  const dir = join(tmpdir(), "frank-cards");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "page.html");
   writeFileSync(file, html);

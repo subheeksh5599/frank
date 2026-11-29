@@ -1,5 +1,5 @@
 // Deployer account tools. The key is read from a 0600 file outside the repo
-// (LUE_ACCOUNT_FILE, default ~/.config/lue/deployer.env) and never printed.
+// (FRANK_ACCOUNT_FILE, default ~/.config/frank/deployer.env) and never printed.
 //   node account.mjs status | register | open [blocks] [txs]
 import { readFileSync } from "node:fs";
 import { StargateClient } from "@cosmjs/stargate";
@@ -28,7 +28,7 @@ export function loadEnvFile(path) {
 }
 
 export async function deployer() {
-  const file = process.env.LUE_ACCOUNT_FILE ?? `${process.env.HOME}/.config/lue/deployer.env`;
+  const file = process.env.FRANK_ACCOUNT_FILE ?? `${process.env.HOME}/.config/frank/deployer.env`;
   const env = loadEnvFile(file);
   const acc = await unifiedAccountFromSeed(Uint8Array.from(Buffer.from(env.PRIVATE_KEY.slice(2), "hex")), {
     recoveryCode: env.QORE_PQC_RECOVERY_CODE,

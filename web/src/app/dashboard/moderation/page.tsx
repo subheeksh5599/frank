@@ -30,7 +30,7 @@ export default function ModerationPage() {
             <Pick label="Moderating as" onChange={setMe} options={names} value={who} />
           </div>
           <div className="pb-2 text-xs text-muted-foreground">
-            Sealed reports addressed to {who}, read from LueReports events on the testnet. They open only with {who}&apos;s keys; opening checks each commitment against the posts in the report&apos;s transaction.
+            Sealed reports addressed to {who}, read from FrankReports events on the testnet. They open only with {who}&apos;s keys; opening checks each commitment against the posts in the report&apos;s transaction.
           </div>
         </div>
         {s.chainReports === null && <div className="text-sm text-muted-foreground">Reading reports from the chain…</div>}

@@ -36,8 +36,8 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { DEPLOYMENT } from "../lue/deployment.ts";
-import * as L from "../lue/protocol.ts";
+import { DEPLOYMENT } from "../frank/deployment.ts";
+import * as L from "../frank/protocol.ts";
 
 export const NATIVE_CHAIN_ID = DEPLOYMENT.network;
 
@@ -89,8 +89,20 @@ export const REPORTS_ABI = parseAbi([
   "error NoModerator()",
 ]);
 
-const EPOCHS = DEPLOYMENT.LueEpochs.address as Hex;
-const REPORTS = DEPLOYMENT.LueReports.address as Hex;
+export const MAILBOX_ABI = parseAbi([
+  "function publishKey(bytes32 x25519)",
+  "function post(address to, bytes sealedPost)",
+  "function x25519Of(address) view returns (bytes32)",
+  "event Posted(address indexed to, address indexed from, uint256 indexed nonce, bytes sealedPost)",
+  "error EmptyKey()",
+  "error EmptyPost()",
+  "error PostTooLarge(uint256 size)",
+  "error NoRecipient()",
+]);
+
+const EPOCHS = DEPLOYMENT.FrankEpochs.address as Hex;
+const MAILBOX = DEPLOYMENT.FrankMailbox.address as Hex;
+const REPORTS = DEPLOYMENT.FrankReports.address as Hex;
 export const EPOCHS_ADDRESS = EPOCHS;
 export const REPORTS_ADDRESS = REPORTS;
 export const DEPLOYMENT_INFO = DEPLOYMENT;
@@ -209,7 +221,7 @@ function asRefusal(error: unknown): never {
   throw error;
 }
 
-type Call = { address: Hex; abi: typeof EPOCHS_ABI | typeof REPORTS_ABI; functionName: string; args: readonly unknown[] };
+type Call = { address: Hex; abi: typeof EPOCHS_ABI | typeof REPORTS_ABI | typeof MAILBOX_ABI; functionName: string; args: readonly unknown[] };
 
 /** Runs the call against the live contract first (eth_call), then mines it. */
 async function sendEvm(a: ChainAccount, call: Call): Promise<EvmResult> {
@@ -263,7 +275,7 @@ export async function readEpochPub(owner: string, epochId: number): Promise<L.By
     abi: EPOCHS_ABI,
     eventName: "EpochRegistered",
     args: { owner: owner as Hex, epochId },
-    fromBlock: BigInt(DEPLOYMENT.LueEpochs.block),
+    fromBlock: BigInt(DEPLOYMENT.FrankEpochs.block),
   });
   const last = logs[logs.length - 1];
   return last?.args.epochPub ? L.fromHex(last.args.epochPub.slice(2)) : null;
@@ -303,7 +315,7 @@ export type ChainReport = {
 
 /** Every report the contract recorded, read from its events. */
 export async function listReports(): Promise<ChainReport[]> {
-  const fromBlock = BigInt(DEPLOYMENT.LueReports.block);
+  const fromBlock = BigInt(DEPLOYMENT.FrankReports.block);
   const [pub, sealed] = await Promise.all([
     publicClient.getContractEvents({ address: REPORTS, abi: REPORTS_ABI, eventName: "PublicReport", fromBlock }),
     publicClient.getContractEvents({ address: REPORTS, abi: REPORTS_ABI, eventName: "SealedReport", fromBlock }),
@@ -353,3 +365,37 @@ export async function postsOfReport(tx: Hex): Promise<{ sender: string; epochId:
 }
 
 export const explorerTx = (hash: string) => (DEPLOYMENT.explorer ? `${DEPLOYMENT.explorer}/tx/${hash}` : null);
+
+// --- delivery through FrankMailbox ----------------------------------------------------
+
+export async function readX25519(account: string): Promise<L.Bytes | null> {
+  const k = await publicClient.readContract({ address: MAILBOX, abi: MAILBOX_ABI, functionName: "x25519Of", args: [account as Hex] });
+  return /^0x0+$/.test(k) ? null : L.fromHex(k.slice(2));
+}
+
+export const publishX25519 = (a: ChainAccount, key: L.Bytes) =>
+  sendEvm(a, { address: MAILBOX, abi: MAILBOX_ABI, functionName: "publishKey", args: [toHex(key)] });
+
+export const postSealed = (a: ChainAccount, to: string, sealed: L.Bytes) =>
+  sendEvm(a, { address: MAILBOX, abi: MAILBOX_ABI, functionName: "post", args: [to as Hex, toHex(sealed)] });
+
+export type Delivery = { from: string; to: string; nonce: number; block: number; tx: Hex; sealed: L.Bytes };
+
+/** Every sealed post addressed to `to`, oldest first, read from FrankMailbox events. */
+export async function inboxOf(to: string): Promise<Delivery[]> {
+  const logs = await publicClient.getContractEvents({
+    address: MAILBOX,
+    abi: MAILBOX_ABI,
+    eventName: "Posted",
+    args: { to: to as Hex },
+    fromBlock: BigInt(DEPLOYMENT.FrankMailbox.block),
+  });
+  return logs.map((l) => ({
+    from: String(l.args.from).toLowerCase(),
+    to: String(l.args.to).toLowerCase(),
+    nonce: Number(l.args.nonce),
+    block: Number(l.blockNumber),
+    tx: l.transactionHash,
+    sealed: L.fromHex(String(l.args.sealedPost).slice(2)),
+  }));
+}

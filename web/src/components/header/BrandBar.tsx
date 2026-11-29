@@ -47,7 +47,7 @@ export function BrandBar() {
                   <FadeInItem className={dot} delay={next()} y={4} />
                 </div>
               )}
-              <FadeInItem delay={next()}>Lue</FadeInItem>
+              <FadeInItem delay={next()}>Frank</FadeInItem>
               <FadeInItem className={dot} delay={next()} y={4} />
               <FadeInItem delay={next()}>Proof for sealed messages</FadeInItem>
             </>

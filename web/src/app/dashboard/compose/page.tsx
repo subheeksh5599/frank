@@ -8,9 +8,9 @@ import { Input } from "@/components/console/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/console/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/console/ui/table";
 import { Badge } from "@/components/console/ui/badge";
-import { FieldLabel, NeedsSetup, Pick, attemptAsync } from "@/components/console/bits";
+import { FieldLabel, NeedsSetup, Pick, TxLink, attemptAsync } from "@/components/console/bits";
 import { useConsole } from "@/lib/console/store";
-import { fromHex, short } from "@/lib/lue/protocol";
+import { fromHex, short } from "@/lib/frank/protocol";
 
 export default function ComposePage() {
   const s = useConsole();
@@ -62,16 +62,16 @@ export default function ComposePage() {
                 setSending(true);
                 const m = await attemptAsync(
                   () => s.send({ from: sender, to: recipient, text, ...(dishonest ? { dishonestText: sealedText } : {}) }),
-                  (m) => ({ title: "Sealed and signed", description: `${m.from} → ${m.to}, ${fromHex(m.post.envelope).length.toLocaleString()} byte envelope, sealed to ${m.to}'s registered ML-KEM-1024 key` }),
+                  (m) => ({ title: "Sealed and signed", description: `${m.from} → ${m.to}, ${fromHex(m.post.envelope).length.toLocaleString()} byte envelope, posted on FrankMailbox for ${m.to}` }),
                 );
                 setSending(false);
                 if (m) setText("");
               }}
             >
-              {sending ? "Checking the KEM registry…" : "Send"}
+              {sending ? "Sealing and posting…" : "Send"}
             </Button>
             <div className="text-xs text-muted-foreground">
-              Before sealing, the browser reads {recipient || "the recipient"}&apos;s ML-KEM-1024 key from the chain&apos;s KEM registry and refuses if it is not the key being sealed to.
+              Before sealing, the browser reads {recipient || "the recipient"}&apos;s ML-KEM-1024 key from the chain&apos;s KEM registry and X25519 key from FrankMailbox, then {sender || "the sender"} posts the sealed message on chain.
             </div>
           </CardContent>
         </Card>
@@ -79,7 +79,7 @@ export default function ComposePage() {
         <Card>
           <CardHeader>
             <CardTitle>Sent by {sender || "…"}</CardTitle>
-            <CardDescription>What travels to the recipient: ciphertext, a commitment and a signature. Only a report puts any of it on chain.</CardDescription>
+            <CardDescription>Each one is posted to FrankMailbox sealed to the recipient. The chain sees who wrote to whom and ciphertext; the commitment and signature are inside the seal.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="max-h-[32rem] overflow-y-auto overscroll-contain">
@@ -91,7 +91,7 @@ export default function ComposePage() {
                     <TableHead>Commitment</TableHead>
                     <TableHead>Follows</TableHead>
                     <TableHead>Epoch</TableHead>
-                    <TableHead className="text-right">Block</TableHead>
+                    <TableHead className="text-right">Delivered</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -106,7 +106,10 @@ export default function ComposePage() {
                       <TableCell className="num text-xs">{short(m.post.C)}</TableCell>
                       <TableCell className="num text-xs">{/^0+$/.test(m.post.prevHash) ? "start" : short(m.post.prevHash)}</TableCell>
                       <TableCell className="num">{m.post.epochId}</TableCell>
-                      <TableCell className="num text-right text-xs">{m.sentAt.toLocaleString()}</TableCell>
+                      <TableCell className="num text-right text-xs">
+                        <div>{m.sentAt.toLocaleString()}</div>
+                        {m.tx && <TxLink hash={m.tx} />}
+                      </TableCell>
                     </TableRow>
                   ))}
                   {sent.length === 0 && (

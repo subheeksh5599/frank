@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import * as L from './lue.mjs';
+import * as L from './frank.mjs';
 
 const alice = L.newIdentity('alice');
 const bob = L.newIdentity('bob');

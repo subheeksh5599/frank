@@ -1,18 +1,18 @@
-// Live end-to-end run against the deployed Lue contracts on the QoreChain testnet, with
+// Live end-to-end run against the deployed Frank contracts on the QoreChain testnet, with
 // real ML-DSA-87 signatures checked by the chain's pqcVerify precompile. It uses the
 // same module the browser console uses (web/src/lib/console/chain.ts).
 //
-// alice = the deployer account (~/.config/lue/deployer.env); bob = a second account
-// kept in ~/.config/lue/e2e-bob.env, funded by alice. Writes chain/evidence.json.
+// alice = the deployer account (~/.config/frank/deployer.env); bob = a second account
+// kept in ~/.config/frank/e2e-bob.env, funded by alice. Writes chain/evidence.json.
 //   npx tsx e2e.ts
 import { existsSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { generatePqcRecoveryCode } from "@qorechain/sdk";
 import * as C from "../web/src/lib/console/chain.ts";
-import * as L from "../web/src/lib/lue/protocol.ts";
+import * as L from "../web/src/lib/frank/protocol.ts";
 import { loadEnvFile } from "./account.mjs";
 
-const dir = `${process.env.HOME}/.config/lue`;
+const dir = `${process.env.HOME}/.config/frank`;
 const log: Record<string, unknown>[] = [];
 const note = (step: string, data: Record<string, unknown>) => {
   log.push({ step, ...data });
@@ -82,18 +82,35 @@ note("alice: epoch registered", { epochId, expiresAt: epoch.expiresAt, ...(await
 const onChain = await C.readEpoch(alice.address, epochId);
 note("alice: epoch read back", { pubHashMatches: onChain?.pubHash === C.keccakHex(epoch.publicKey), expiresAt: onChain?.expiresAt });
 
-// 2. Alice franks three messages to Bob; Bob opens each in his own process.
+// Bob publishes his X25519 key on FrankMailbox: the second half of the hybrid seal.
+const bobX = await C.readX25519(bob.address);
+if (!bobX || !L.eq(bobX, bob.seal.x25519PublicKey)) note("bob: X25519 key published on FrankMailbox", { ...(await C.publishX25519(bobAcc, bob.seal.x25519PublicKey)) });
+
+// 2. Alice franks three messages to Bob and delivers each through FrankMailbox, sealed to
+//    the ML-KEM-1024 key from the KEM registry and the X25519 key from the mailbox.
+//    Bob reads the Posted events, opens each delivery and checks it.
 const epochOf: L.EpochLookup = (sid, id) => (L.eq(sid, alice.id) && id === epochId ? L.publicEpoch(epoch, false) : undefined);
 const texts = ["Pay me by Friday.", "Or I post the photos.", "Last warning."];
 const thread: L.ReportItem[] = [];
 let prev = L.GENESIS;
+const x = (await C.readX25519(bob.address))!;
+const posted: string[] = [];
 for (const text of texts) {
   const post = L.frank({ sender: alice, epoch, recipient: bob, text, prevHash: prev });
-  const opened = L.open(post, bob, epochOf, alice.signPub);
-  thread.push({ post, kf: opened.kf, text: opened.text });
+  const sealed = L.sealDelivery(post, { mlkemPublicKey: bob.seal.mlkemPublicKey, x25519PublicKey: x });
+  const r = await C.postSealed(aliceAcc, bob.address, sealed);
+  note(`alice: message ${posted.length + 1} delivered on FrankMailbox`, { ...r, sealedBytes: sealed.length });
+  posted.push(r.hash);
   prev = L.postHash(post);
 }
-note("bob: opened 3 messages", { envelopeBytes: thread.map((t) => t.post.envelope.length), sigBytes: thread[0]!.post.sig.length });
+const inbox = (await C.inboxOf(bob.address)).filter((d) => posted.includes(d.tx));
+for (const d of inbox) {
+  const post = L.openDelivery(d.sealed, bob);
+  if (!L.eq(post.senderId, L.idOf(d.from))) throw new Error("delivered by someone other than the sender");
+  const opened = L.open(post, bob, epochOf, alice.signPub);
+  thread.push({ post, kf: opened.kf, text: opened.text });
+}
+note("bob: read 3 deliveries from chain and opened them", { texts: thread.map((t) => t.text), envelopeBytes: thread.map((t) => t.post.envelope.length), sigBytes: thread[0]!.post.sig.length });
 
 const base = { sender: alice.address, epochId, epochPub: epoch.publicKey };
 

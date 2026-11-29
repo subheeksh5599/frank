@@ -1,4 +1,4 @@
-"""Re-letter the hero title images for Lue.
+"""Re-letter the hero title images for Frank.
 
 The hero draws its title from four transparent images per time-of-day theme
 (public/assets/hero/<theme>/text/<line>.avif). This keeps each original's size,
@@ -16,7 +16,7 @@ THEMES = ["morning", "midday", "afternoon", "night"]
 # line: (word in the original, new word, horizontal alignment)
 LINES = {
     1: ("The", "The", "left"),
-    2: ("Lunar", "Lue", "left"),
+    2: ("Lunar", "Frank", "left"),
     3: ("Keyboard", "Protocol", "right"),
     4: ("Safe AI keyboard for NEAR", "Proof for sealed messages on QoreChain", "center"),
 }

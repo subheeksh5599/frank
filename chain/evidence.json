@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-11-29T09:40:21.372Z",
+  "ranAt": "2026-11-29T11:30:20.016Z",
   "deployment": {
     "network": "qorechain-diana",
     "evmChainId": 9800,
@@ -7,13 +7,17 @@
     "rest": "https://api-testnet.qore.host",
     "rpc": "https://rpc-testnet.qore.host",
     "explorer": "https://dashboard.qorechain.io/explorer",
-    "LueEpochs": {
-      "address": "0x7646879512c45d24bb4a9d3feea21204b6e1c38b",
-      "block": 10961059
+    "FrankEpochs": {
+      "address": "0xa40ba6d5ea2ff3b117f92456aab242941d6f02f4",
+      "block": 10966588
     },
-    "LueReports": {
-      "address": "0xead69e740e44fe54aa21474d00f61b1db0835e8a",
-      "block": 10961061
+    "FrankReports": {
+      "address": "0xcd4f511abacb9967d4fe6720fd1a3df8339d1f7e",
+      "block": 10966590
+    },
+    "FrankMailbox": {
+      "address": "0xc383754317bc6ccade6bbd17508a5f31689ba700",
+      "block": 10966592
     }
   },
   "steps": [
@@ -21,24 +25,29 @@
       "step": "alice: state",
       "evm": "0xdc75e1d54e3f2584afda92b4bfa2d00471baa303",
       "cosmos": "qor1m367r42w8ujcft76j26tlgksq3cm4gcrwyaedz",
-      "uqor": "71610695",
+      "uqor": "70990340",
       "pqc": "this key",
       "window": true,
-      "txsLeft": "15"
+      "txsLeft": "27"
+    },
+    {
+      "step": "bob: EVM window opened",
+      "hash": "404727F7CF45F074A55D2D99DD1EE9E97C4FF9AD5509349DC54DD0E5A4B8850D",
+      "height": 10966644
     },
     {
       "step": "bob: state",
       "evm": "0x295e7ea4ea0d48dc66da185723fa95dcb0c4af24",
       "cosmos": "qor19908af82p4ydcek6rptj8754mjcvfteyjqlc5c",
-      "uqor": "2525817",
+      "uqor": "2153505",
       "pqc": "this key",
       "window": true,
-      "txsLeft": "10"
+      "txsLeft": "12"
     },
     {
       "step": "bob: ML-KEM-1024 key published",
-      "hash": "A88B76E0EB11E45D7F3F7044400AEDD040D68AC039A593B549CCFBF9355A0C07",
-      "height": 10962168
+      "hash": "85DD91B31155697763DA7210E37A58D322747DE3C34F26BEB32704DC4E18E444",
+      "height": 10966652
     },
     {
       "step": "alice: bob's key read from the KEM registry",
@@ -46,19 +55,51 @@
     },
     {
       "step": "alice: epoch registered",
-      "epochId": 3,
-      "expiresAt": 10962773,
-      "hash": "0x59eba7e103836075923eafd71142f1206a726c34ac2fc03fd2fe037f78bd6fb8",
-      "block": 10962176,
-      "gasUsed": 336828
+      "epochId": 1,
+      "expiresAt": 10967258,
+      "hash": "0xf436cc452d9747140a1f94c80ab52354992d45d0e6624d1abfb789cafc28e701",
+      "block": 10966661,
+      "gasUsed": 353880
     },
     {
       "step": "alice: epoch read back",
       "pubHashMatches": true,
-      "expiresAt": 10962773
+      "expiresAt": 10967258
     },
     {
-      "step": "bob: opened 3 messages",
+      "step": "bob: X25519 key published on FrankMailbox",
+      "hash": "0x24dee821678edf32d82abebd5efb09db31d007135c56cf869d6128d69572884a",
+      "block": 10966665,
+      "gasUsed": 45450
+    },
+    {
+      "step": "alice: message 1 delivered on FrankMailbox",
+      "hash": "0x8c97c1e18ab1b3ea442aec35d37ec51ac7faa0c2660c9b0fa171f0b56263b853",
+      "block": 10966669,
+      "gasUsed": 246379,
+      "sealedBytes": 8250
+    },
+    {
+      "step": "alice: message 2 delivered on FrankMailbox",
+      "hash": "0x7a9b01683dc4b7fdaf16f57d74dd405b85f42970f32bef0e0bacbbfed38bb49d",
+      "block": 10966672,
+      "gasUsed": 229387,
+      "sealedBytes": 8254
+    },
+    {
+      "step": "alice: message 3 delivered on FrankMailbox",
+      "hash": "0x09103312a4c53492381b3b3726db4b5dd783bb74a0f4989349b50418b918fd8b",
+      "block": 10966675,
+      "gasUsed": 229363,
+      "sealedBytes": 8246
+    },
+    {
+      "step": "bob: read 3 deliveries from chain and opened them",
+      "texts": [
+        "Pay me by Friday.",
+        "Or I post the photos.",
+        "Last warning."
+      ],
       "envelopeBytes": [
         1769,
         1773,
@@ -100,15 +141,15 @@
     },
     {
       "step": "bob: public report mined",
-      "hash": "0x63805a70ec229733205d2a98b1ac5e12b805efdd30cb13d274d864185a0615ca",
-      "block": 10962180,
-      "gasUsed": 737516
+      "hash": "0xf106c269b98e82d132dd2da9d05cfdb48ed44c0c73a73e5160a9f49c06a5cc15",
+      "block": 10966682,
+      "gasUsed": 754381
     },
     {
       "step": "bob: sealed report mined",
-      "hash": "0xa6a3d18c753546c58a73a7e0631bf0b8f1dc46bd94bef56062c7e57e23cb6934",
-      "block": 10962182,
-      "gasUsed": 794150,
+      "hash": "0x0827753fd2ddd79db422c31c343348e535934e7ec9d933d213abe545891fb900",
+      "block": 10966685,
+      "gasUsed": 793910,
       "sealedBytes": 2024
     },
     {
@@ -130,11 +171,11 @@
     },
     {
       "step": "alice: short epoch registered",
-      "epochId": 4,
-      "expiresAt": 10962193,
-      "hash": "0x19c5e501c1c4977c4bd6ff1b1e7f8ad9b454faf6b2fa36645ab73f23d245adbc",
-      "block": 10962185,
-      "gasUsed": 336696
+      "epochId": 2,
+      "expiresAt": 10966696,
+      "hash": "0x4c8e136402807b96040faf384c83175bc3563d29e540eb4ddd41762a3f2e3338",
+      "block": 10966688,
+      "gasUsed": 336780
     },
     {
       "step": "refusal drill: in-window report (control)",
@@ -142,12 +183,12 @@
     },
     {
       "step": "refusal drill: reported after the epoch closed",
-      "chain": "ReportedAfterExpiry(10962193)"
+      "chain": "ReportedAfterExpiry(10966696)"
     },
     {
       "step": "alice: seed published",
-      "hash": "0x09f0312da7a4ab16da1cd15f21f700a9b730dc068c5282b39096ef68d3894110",
-      "block": 10962196,
+      "hash": "0x5ccb599dd40fa3898b818a68ea2600845edad427fd8c25441fe1b1f6928921d5",
+      "block": 10966701,
       "gasUsed": 53608
     },
     {
@@ -157,7 +198,7 @@
     },
     {
       "step": "refusal drill: forgery with the published seed",
-      "chain": "ReportedAfterExpiry(10962193)"
+      "chain": "ReportedAfterExpiry(10966696)"
     }
   ]
 }
