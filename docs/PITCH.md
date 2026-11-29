@@ -71,3 +71,4 @@ Works as described went up: messages now travel on chain and every step runs on 
 | 1 | Protocol rules hold for every honest and dishonest case | Done: 14 reference tests, 42 contract tests, 12 browser tests |
 | 2 | One `pqcVerify` per reported message fits a normal transaction | Done: a three-message report used 754,381 gas on testnet |
 | 3 | `pqcKeyStatus` returns a registered ML-DSA-87 key with proof of possession for the demo accounts | Done: registered on testnet, `possessionProven = true`, read by `FrankEpochs` |
+| 4 | Report gas grows linearly with length and stays practical | Done: about 170,000 gas per extra message, 1.67M for eight ([BENCHMARKS.md](BENCHMARKS.md)) |
