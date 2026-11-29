@@ -244,6 +244,9 @@ Every row has a Foundry test in `contracts/test/Frank.t.sol`, a reference test, 
 |---|---|
 | Video, under three minutes | Not recorded |
 | Source tracing for forwarded messages | Out of scope for v0 |
+| Group chats, attachments, several devices per person | Out of scope for v0 |
+| Recording a moderator's decision and enforcing it | Out of scope for v0; the contract records that a report passed its checks |
+| Audit | Not done |
 
 ## Limitations
 
