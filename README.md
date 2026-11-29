@@ -19,6 +19,7 @@
 [![Evidence](https://img.shields.io/badge/check-the%20evidence-2563eb)](docs/EVIDENCE.md)
 [![Benchmarks](https://img.shields.io/badge/see-the%20benchmarks-2563eb)](docs/BENCHMARKS.md)
 [![Run it](https://img.shields.io/badge/run-it-24292f)](#-run-it-yourself)
+[![Built on QoreChain](https://build.qorechain.io/badge/frank.svg)](https://build.qorechain.io/p/frank)
 
 </div>
 
