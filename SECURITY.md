@@ -37,11 +37,11 @@ A refused report never reaches the chain: the console runs it as an `eth_call` f
 
 ## Deniability, plainly
 
-Messenger's franking uses a MAC under a key only the platform holds, so a reported message convinces the platform and nobody else. Frank has no platform, so it uses signatures. The cost is that **while an epoch is open, a message is publicly verifiable, not only by a moderator.**
+Franking as deployed in messengers uses a MAC under a key only the platform holds, so a reported message convinces the platform and nobody else. Frank has no platform, so it uses signatures. The cost is that **while an epoch is open, a message is publicly verifiable, not only by a moderator.**
 
 - **During the epoch** (600 blocks in the console, about 15 minutes; the sender sets the length), the recipient can show the message and its signature to anyone, on chain or off, and they can check it against the sender's key. A sealed report keeps the text off chain. It does not stop a recipient from showing the message to people privately.
 - **A public report is permanent.** Its texts are in a chain event for good. Publishing the seed later makes the signature forgeable, which weakens it as proof, but the record stays. The console defaults to sealed reports, and filing a public report requires ticking "Publish these texts permanently".
-- **After expiry, deniability depends on the sender publishing the seed.** Until then, the old signature still verifies off chain, although the contract refuses to record it. In v0 the Keys page has a **Publish seed** button; nothing publishes automatically.
+- **After expiry, deniability depends on the seed being published.** Until then, the old signature still verifies off chain, although the contract refuses to record it. The console publishes each seed by itself within about 20 seconds of the epoch closing, as long as the console is open in the sender's browser; otherwise the Keys page lists the overdue seeds with a **Publish now** button. A sender who never opens the console again leaves the seed unpublished.
 - **The moderator can make a sealed report public.** It holds the texts and openings, and the posts are in the report's calldata, so it can prove what was reported. The moderator is trusted not to do that.
 
 Shorter epochs narrow the window, at about 337,000 gas per epoch registration. Making reports convince only a chosen moderator would need a designated-verifier scheme, which v0 does not have.
