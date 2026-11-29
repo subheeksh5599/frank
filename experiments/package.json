@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "test": "node --test 01-franking/"
+    "test": "node --test 01-franking/*.test.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",
