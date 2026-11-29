@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  contracts:
+    name: Contracts (Foundry)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge build --sizes
+      - run: forge test -vv
+
+  web:
+    name: Web (typecheck, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  reference:
+    name: Reference implementation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: experiments/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  deployment:
+    name: Deployment record matches the app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Addresses in chain/deployments.json are the ones the console uses
+        run: |
+          node -e '
+            const d = require("./chain/deployments.json");
+            const src = require("fs").readFileSync("web/src/lib/frank/deployment.ts", "utf8");
+            for (const n of ["FrankEpochs", "FrankReports", "FrankMailbox"]) {
+              if (!src.toLowerCase().includes(d[n].address.toLowerCase())) { console.error(n + " address missing from deployment.ts"); process.exit(1); }
+              console.log(n, d[n].address, "ok");
+            }'
