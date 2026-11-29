@@ -310,23 +310,32 @@ A report is filed once per abusive conversation, not per message, and the time a
 - Who wrote to whom, and who reported whom, is visible on chain. Content is sealed.
 - A public report puts the reported text on chain for good, and anyone can check it while the epoch is open. Sealed reports, the console's default, avoid both.
 - During an epoch, franked messages are not deniable. That is what makes reports work.
-- Forwarded messages are not traced to their author in v0.
+- The seed goes out automatically only while the sender's console is open; a sender who never comes back leaves it unpublished.
 - Frank only works between people who both use it.
 - The console keeps each account's keys in the browser's local storage. That is fine for testnet accounts and not for real ones.
 - The chain cannot read a sealed report, so for sealed reports the commitment check is the moderator's, in the browser.
 
 ## Security
 
-- No keys, seed phrases or `.env` files are committed; `.env.example` lists the variables with blank values.
+- No keys, seed phrases or `.env` files are committed; `.env.example` lists the variables with blank values, and the full history was scanned before the repository went public.
 - Sealing uses QoreSeal hybrid mode, so content stays sealed while either ML-KEM-1024 or X25519 holds.
 - Long-term keys are accepted only with proof of possession, as QoreChain's `IQorePQC` interface requires.
 - The epoch binding covers the chain id and the `FrankEpochs` address, so it cannot be replayed on another deployment.
 - The drip's key exists only in the server's environment. It sends at most 3 QOR per account, refuses accounts that already hold 1.5 QOR, and is rate limited.
-- Nothing here has been audited yet.
+- Nothing here has been audited yet. The threat model is [SECURITY.md](SECURITY.md).
 
 ## Tech stack
 
 `@qorechain/qoreseal` 0.1.0 (ML-KEM-1024 + X25519 + AES-256-GCM) · `@qorechain/sdk` and `@qorechain/evm` 0.14.0 (hybrid Native signing, PQC and KEM registries, EVM windows) · `@noble/post-quantum` (ML-DSA-87) · `@noble/hashes` (SHA-256) · viem · Solidity 0.8.28 (Foundry) on the QoreChain EVM with the `pqcVerify` and `pqcKeyStatus` precompiles · Next.js 16. Library credits: [web/README.md](web/README.md#credits).
+
+## Tests
+
+| Suite | Runner | Tests |
+|---|---|---|
+| Contracts (`contracts/test/`) | `forge test`, one fuzz test at 256 runs | 42 |
+| Browser build of the protocol (`web/tests/`) | `node --test` | 12 |
+| Reference implementation (`experiments/01-franking/`) | `node --test` | 14 |
+| **Total** | [CI](.github/workflows/ci.yml) runs all three on every push | **68** |
 
 ## Documentation
 
