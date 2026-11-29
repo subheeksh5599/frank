@@ -106,7 +106,4 @@ Most of a report's gas is calldata: each message carries a 4,627-byte signature,
 
 ## Not covered
 
-- Delivery through `FrankMailbox` shows who wrote to whom and when. Only content is sealed.
-- A public report puts the text on chain permanently, and while the epoch is open anyone can check it, not only a moderator. Use sealed reports (the default) unless the reporter means to publish.
-- Forwarded messages are not traced to their original author in v0.
-- A recipient can decline to report, and the sender can decline to register epochs; Frank only works between people who both use it.
+Metadata, deniability during an open epoch, permanent public reports, forwarding, groups and the rest are in [SECURITY.md](../SECURITY.md#not-covered).
