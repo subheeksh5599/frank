@@ -9,22 +9,22 @@
 ![Status](https://img.shields.io/badge/status-live%20on%20QoreChain%20testnet-2ecc71)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Tests](https://img.shields.io/badge/tests-68%20passing-2ecc71)
-[![CI](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml)
+[![CI](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml)
 ![Stack](https://img.shields.io/badge/QoreSeal%20hybrid%20%C2%B7%20ML--DSA--87%20%C2%B7%20Solidity-14151a)
 
+[![Watch the demo](https://img.shields.io/badge/%E2%96%B6%20watch%20the%20demo-2%3A28-ff0000)](https://youtu.be/G0yAYpaAYbo)
+[![For judges](https://img.shields.io/badge/judges-try%20it%20in%205%20minutes-8b5cf6)](#for-judges-try-it-in-five-minutes)
 [![Live](https://img.shields.io/badge/try%20it-frank--indol--one.vercel.app-000000)](https://frank-indol-one.vercel.app/dashboard)
-[![Protocol](https://img.shields.io/badge/read-the%20protocol-2563eb)](docs/PROTOCOL.md)
-[![Pitch](https://img.shields.io/badge/read-the%20pitch-2563eb)](docs/PITCH.md)
-[![Evidence](https://img.shields.io/badge/check-the%20evidence-2563eb)](docs/EVIDENCE.md)
 [![Security](https://img.shields.io/badge/read-the%20threat%20model-2563eb)](SECURITY.md)
+[![Evidence](https://img.shields.io/badge/check-the%20evidence-2563eb)](docs/EVIDENCE.md)
 [![Benchmarks](https://img.shields.io/badge/see-the%20benchmarks-2563eb)](docs/BENCHMARKS.md)
-[![Run it](https://img.shields.io/badge/run-it-24292f)](#-run-it)
+[![Run it](https://img.shields.io/badge/run-it-24292f)](#-run-it-yourself)
 
 </div>
 
-**Status: live on the QoreChain testnet.** All three contracts are deployed and match this repository's build. The console registers real accounts and files real reports, and every refusal shown is the deployed contract's own. Every row below says what exists today.
+**Status: live on the QoreChain testnet.** All three contracts are deployed and match this repository's build. The website makes real accounts in your browser, sends real sealed messages and files real reports, and every refusal it shows is the deployed contract's own.
 
-Frank lets the recipient of an end-to-end encrypted message prove to a contract exactly what it said and who sent it. Their key stays secret, their other messages stay sealed, the sender cannot deny it and the recipient cannot invent it. Messages are sealed with QoreSeal (ML-KEM-1024 + X25519). Every message is signed with a short-lived ML-DSA-87 key bound to the sender's registered key, and the contract checks reports with `pqcVerify`. When the window closes, the sender publishes the short-lived key's seed, so an old leaked message proves nothing anymore.
+A screenshot of an encrypted chat proves nothing. Frank lets the recipient of an end-to-end encrypted message prove to a contract exactly what it said and who sent it. Their other messages stay sealed, the sender cannot deny it and the recipient cannot invent a word. Messages are sealed with QoreSeal (ML-KEM-1024 + X25519) and signed with a short-lived ML-DSA-87 key bound to the sender's registered key, and the contract checks every report with QoreChain's `pqcVerify` precompile. When the window closes, the key's seed is published, so a leak from last month proves nothing.
 
 ```
 SEALED      ≠  UNPROVABLE       the recipient can prove one message without opening the rest
@@ -32,50 +32,99 @@ SIGNED      ≠  FOREVER          reports close with the epoch; after that anyon
 ONE ENVELOPE = ONE MESSAGE      a sender who commits to one text and seals another is refused
 ```
 
+## ▶ Demo
+
+<a href="https://youtu.be/G0yAYpaAYbo"><img src="docs/demo-poster.jpg" alt="Frank demo: Bob's inbox reading three messages from the chain, each opened and checked" width="820"></a>
+
+**[Watch on YouTube (2:28)](https://youtu.be/G0yAYpaAYbo)** · [Try it yourself](https://frank-indol-one.vercel.app/dashboard) · [Judge's walkthrough](#for-judges-try-it-in-five-minutes)
+
+*One take on the live site against the testnet contracts: three messages delivered on chain, three cheating attempts refused by `FrankReports`, an honest sealed report mined and checked by the moderator, and an epoch closing with its seed published.*
+
+## For judges: try it in five minutes
+
+Nothing to install and no wallet to connect. The website makes three testnet accounts in your browser and pays their gas from a drip on the server.
+
+### Two minutes: look, don't click
+
+| What | Where |
+|---|---|
+| The demo video | [youtu.be/G0yAYpaAYbo](https://youtu.be/G0yAYpaAYbo) |
+| The live site | [frank-indol-one.vercel.app](https://frank-indol-one.vercel.app) |
+| The three contracts on the explorer | [`FrankEpochs` deploy](https://dashboard.qorechain.io/explorer/tx/0x95865649521baa45a686e0bcc62d1ba0018f0d5cbfc5aa02ed80876444f55011) · [`FrankReports` deploy](https://dashboard.qorechain.io/explorer/tx/0xcd478eb5f5a1ed06e4998edd2850ab9f2dc81e68738fee65208dffe41d47a064) · [`FrankMailbox` deploy](https://dashboard.qorechain.io/explorer/tx/0x1f89416a37efbcc0c8988ae2eb489624b626cfca9b0ea8f281cac7476670eeb9) (switch the explorer to Testnet) |
+| Every attack the contract refused, with the error it gave | [docs/EVIDENCE.md](docs/EVIDENCE.md#refused-by-the-contract) |
+| What Frank guarantees and what it does not | [SECURITY.md](SECURITY.md) |
+| CI running all 68 tests on every push | [Actions](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml) |
+
+### Five minutes: use it
+
+Open **[frank-indol-one.vercel.app/dashboard](https://frank-indol-one.vercel.app/dashboard)** in a desktop browser (or click **Open console** on the landing page).
+
+1. **Overview → Set up Alice, Bob and a moderator.** Wait about two minutes. The button reads *Working: …* while it goes, and a toast says **Ready** at the end. You now have three real testnet accounts: each got gas from the drip, registered an ML-DSA-87 key in the chain's PQC registry with proof of possession, published its ML-KEM-1024 and X25519 keys, and opened an EVM window. Alice also registered an epoch key. The **Activity** list links every one of those 16 transactions to the explorer.
+2. **Compose.** From `alice`, To `bob`. Type a message and press **Send**. Send two more (the drills below need three in a row). Each one is sealed to Bob's on-chain keys and posted to `FrankMailbox`; the table shows its size and its delivery transaction.
+3. **Inbox → Reading as `bob`.** The three messages come back from the chain. Under each one: *Delivered on chain, opened, commitment matches, signed by alice's bound epoch key.*
+4. **Report: try to cheat.** Reporter `bob`, Sender `alice`, tick all three messages. Leave **Mode** on **Sealed to a moderator**. In **What you submit** pick each cheat and press **Submit report**:
+   - **Drop the middle message** → *Refused by FrankReports: message 2: does not follow message 1 in the conversation.*
+   - **Claim it was sent to someone else** → *message 1: sender signature does not verify (pqcVerify returned false).*
+   - **Move the signature to another envelope** → refused the same way.
+
+   A refusal is the deployed contract's own revert, run as an `eth_call`, so it costs nothing.
+5. **Edit a word.** A sealed report hides the text from the chain, so this cheat is caught on chain only in public mode. Switch **Mode** to **Public (text goes on chain)**: an amber warning explains the text would stay on chain for good, and **Submit report** stays disabled until you tick **Publish these texts permanently**. Tick it, pick **Edit a word**, press **Submit report** → *Refused by FrankReports: message 1: text does not match the sender's commitment.* Nothing was published, because the contract refused it.
+6. **Report honestly.** Set **Mode** back to **Sealed to a moderator** and **What you submit** to **Honest report**, then press **Submit report** → *Recorded: 3 messages from alice recorded by FrankReports at block …*, with **View the transaction**.
+7. **Moderation → Open and check** on the newest report. The moderator's browser opens the sealed report and checks every word against Alice's commitments: *Every commitment matches the text, and the chain already checked signatures, order and window.*
+8. **Deniability later.** **Keys → Register an epoch key**: owner `alice`, **Lasts (blocks)** `20`, **Register**. In the **Epochs** table, the row turns to **seed published** within about half a minute of closing (around a minute in all). From then on anyone could sign as Alice in that epoch, and the contract refuses every report from it. Do this last: messages sent under a 20-block epoch expire before you can report them.
+
+**If something is off**
+
+- *Drip refused: The console's drip is empty.* Every visitor shares one drip of test QOR (about 9 QOR per setup). The **Overview** page shows how many setups are left. Claim free test QOR at [dashboard.qorechain.io/faucet](https://dashboard.qorechain.io/faucet) for the account address shown on **Keys**, then press **Get ready** for that account.
+- *The accounts disappeared.* They live in your browser's storage. **Keys → Back up keys** saves them as a file, and **Restore** brings them back in any browser.
+- *A step is slow.* Blocks come about every 1.5 s and each step waits for its transaction. The badge at the top right shows the live block height.
+
 ## Live status
 
-Chain figures from the live run at `qorechain-diana` height 10,966,701 and the benchmark run at 10,967,802 (29 Nov 2026).
+Chain figures from the live run at `qorechain-diana` height 10,966,701 and the benchmark run at 10,967,802 (29 Nov 2026). The site has run more setups and reports since, including the one in the video.
 
 | Surface | Status | The evidence |
 |---|---|---|
 | `FrankEpochs` | Live at `0xa40ba6d5ea2ff3b117f92456aab242941d6f02f4` | [deploy tx](https://dashboard.qorechain.io/explorer/tx/0x95865649521baa45a686e0bcc62d1ba0018f0d5cbfc5aa02ed80876444f55011), bytecode matches the source (`npm run verify`) |
 | `FrankReports` | Live at `0xcd4f511abacb9967d4fe6720fd1a3df8339d1f7e` | [deploy tx](https://dashboard.qorechain.io/explorer/tx/0xcd478eb5f5a1ed06e4998edd2850ab9f2dc81e68738fee65208dffe41d47a064), bytecode matches the source |
 | `FrankMailbox` | Live at `0xc383754317bc6ccade6bbd17508a5f31689ba700`: delivers each message sealed to its recipient | [deploy tx](https://dashboard.qorechain.io/explorer/tx/0x1f89416a37efbcc0c8988ae2eb489624b626cfca9b0ea8f281cac7476670eeb9), bytecode matches the source |
-| Contract tests | 42 of 42 pass, one fuzz test at 256 runs | `cd contracts && forge test` |
+| Live site | [frank-indol-one.vercel.app](https://frank-indol-one.vercel.app), console at [`/dashboard`](https://frank-indol-one.vercel.app/dashboard) | Deployed by Vercel on every push to `main` |
+| Demo video | Published on YouTube, 2:28 | [youtu.be/G0yAYpaAYbo](https://youtu.be/G0yAYpaAYbo) |
+| Live end-to-end run, real ML-DSA-87 signatures | 3 messages delivered on chain, 2 reports mined, 10 attacks refused by the contract | [docs/EVIDENCE.md](docs/EVIDENCE.md#live-run-on-the-testnet), `chain/evidence.json` |
+| Web console | Keys, compose, inbox, report, moderation, all against the live chain; seeds published automatically when an epoch closes; key backup and restore | `web/` |
+| Gas drip | `/api/drip` funds new console accounts from a server-held key, and says plainly when it is empty | `web/src/app/api/drip/route.ts` |
+| Tests | 42 contract, 12 browser, 14 reference: 68 pass, run by CI on every push | [CI](https://github.com/subheeksh5599/frank/actions/workflows/ci.yml) |
 | Benchmarks | Sizes, browser timings, and gas for reports of 1 to 8 messages measured against the live contracts | [docs/BENCHMARKS.md](docs/BENCHMARKS.md), `chain/bench.json` |
 | Threat model | Each guarantee mapped to its contract check and test; deniability limits stated | [SECURITY.md](SECURITY.md) |
-| Live end-to-end run, real ML-DSA-87 signatures | 3 messages delivered on chain, 2 reports mined, 10 attacks refused by the contract | [docs/EVIDENCE.md](docs/EVIDENCE.md#live-run-on-the-testnet), `chain/evidence.json` |
-| Live site | [frank-indol-one.vercel.app](https://frank-indol-one.vercel.app), console at [`/dashboard`](https://frank-indol-one.vercel.app/dashboard) | Vercel; the drip runs as a serverless route |
-| Web console | Done: keys, compose, inbox, report, moderation, all against the live chain; seeds published automatically when an epoch closes; key backup and restore | `web/`, `npm run build && npm start` |
-| Gas drip backend | Done: `/api/drip` funds new console accounts from a server-held key | `web/src/app/api/drip/route.ts` |
-| Reference implementation and browser build | 14 and 12 tests pass | `experiments/`, `web/tests/` |
-| Landing page | Done | `web/`, route `/` |
-| Video | Not recorded yet | |
 
 ## The 20-second pitch
 
-Alice sends Bob sealed messages. If one is a threat, Bob can file a report that the chain itself checks: the exact words, from Alice's registered key, in the order she sent them. Bob can't change a word, drop a message or pin it on someone else, and Alice can't deny it. A moderator can be the only one who reads it. Once the epoch closes, Alice publishes the epoch key's seed and anyone could have forged her old messages, so a leak from last month proves nothing. Accountable now, deniable later.
+Alice sends Bob sealed messages. If one is a threat, Bob can file a report that the chain itself checks: the exact words, from Alice's registered key, in the order she sent them. Bob can't change a word, drop a message or pin it on someone else, and Alice can't deny it. A moderator can be the only one who reads it. Once the epoch closes, Alice's seed is published and anyone could have forged her old messages, so a leak from last month proves nothing. Accountable now, deniable later.
 
 ## Table of contents
 
+- [Demo](#-demo)
+- [For judges: try it in five minutes](#for-judges-try-it-in-five-minutes)
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
-- [Run it](#-run-it)
+- [Run it yourself](#-run-it-yourself)
 - [What Frank is NOT](#what-frank-is-not)
 - [The problem I set out to solve](#the-problem-i-set-out-to-solve)
-- [What I'm building](#what-im-building)
+- [What I built](#what-i-built)
 - [Architecture](#architecture)
 - [A report, step by step](#a-report-step-by-step)
 - [Where the guarantee is enforced](#where-the-guarantee-is-enforced)
 - [Attack → test](#attack--test)
-- [What is left](#what-is-left)
+- [What it costs](#what-it-costs)
+- [Out of scope for v0](#out-of-scope-for-v0)
 - [Limitations](#limitations)
 - [Security](#security)
 - [Tech stack](#tech-stack)
+- [Tests](#tests)
 - [Documentation](#documentation)
 - [License](#license)
 
-## ▶ Run it
+## ▶ Run it yourself
 
 ```bash
 # contracts: 42 tests (Foundry)
