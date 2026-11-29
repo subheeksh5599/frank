@@ -147,15 +147,6 @@ cd chain && npm install && npm run e2e && npm run verify
 cd chain && npm run bench
 ```
 
-In the console, **Set up Alice, Bob and a moderator** makes three testnet accounts in your browser. For each account the drip sends gas, the ML-DSA-87 key goes into the chain's PQC registry, the ML-KEM-1024 key into its KEM registry and the X25519 key onto `FrankMailbox`, and an EVM window opens. Alice also registers an epoch on `FrankEpochs`. That is 16 real transactions in about two minutes. Then:
-
-- **Compose:** send messages. Each one is posted to `FrankMailbox`, sealed to the recipient.
-- **Inbox:** read them back from the chain, opened and checked.
-- **Report:** file a report, honest or tampered.
-- **Moderation:** open a sealed report.
-
-If the drip runs dry, the Overview page says so; claim test QOR at [dashboard.qorechain.io/faucet](https://dashboard.qorechain.io/faucet) for the account shown on Keys.
-
 `chain/evidence.json` holds the output of the last live run:
 
 ```
